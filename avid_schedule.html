@@ -1076,40 +1076,9 @@
             return input.value;
         }
 
-        async function loadTextNames(url) {
-            const response = await fetch(url);
-            if (!response.ok) throw new Error(`HTTP ${response.status}`);
-            return normalizeNames((await response.text()).split(/\r?\n/));
-        }
-
         function updateRegisteredUserOptions() {
             fillNameList('correspondents-list', correspondentNames);
             fillNameList('story-editors-list', storyEditorNames);
-        }
-
-        async function loadRegisteredUsers() {
-            try {
-                const response = await fetch('/api/admin/users', { credentials: 'same-origin' });
-                if (!response.ok) throw new Error(`HTTP ${response.status}`);
-                const data = await response.json();
-                if (!data.success || !Array.isArray(data.users)) throw new Error('Некорректный ответ сервера');
-                const registeredNames = normalizeNames(data.users
-                    .filter((user) => user.approvalStatus === 'approved' && user.fullName)
-                    .map((user) => String(user.fullName).trim())
-                    .filter(Boolean));
-                correspondentNames = registeredNames;
-                storyEditorNames = registeredNames;
-                updateRegisteredUserOptions();
-            } catch (error) {
-                console.warn('API пользователей недоступен, загружаются локальные списки', error);
-                const [correspondents, editors] = await Promise.allSettled([
-                    loadTextNames('Коресспонденты.txt'),
-                    loadTextNames('редакторы.txt'),
-                ]);
-                correspondentNames = correspondents.status === 'fulfilled' ? correspondents.value : [];
-                storyEditorNames = editors.status === 'fulfilled' ? editors.value : [];
-                updateRegisteredUserOptions();
-            }
         }
 
         function renderChrome() {
@@ -1198,7 +1167,7 @@
                                 <option value="actual" ${row.isActual && !row.isNightActual ? 'selected' : ''}>АКТУАЛКА</option>
                                 <option value="night" ${row.isNightActual ? 'selected' : ''}>НОЧНАЯ АКТУАЛКА</option>
                             </select>
-                            <input data-bind="correspondent" value="${esc(row.correspondent)}" placeholder="Введите фамилию" aria-label="Корреспондент" autocomplete="off">
+                            <input list="correspondents-list" data-bind="correspondent" value="${esc(row.correspondent)}" placeholder="Введите фамилию" aria-label="Корреспондент" autocomplete="off">
                         </div>
                     </td>
                     <td>
@@ -1222,7 +1191,7 @@
                                 : ''}
                         </div>
                     </td>
-                    <td><input data-bind="story-editor" value="${esc(row.storyEditor || '')}" placeholder="Фамилия" aria-label="Редактор" autocomplete="off"></td>
+                    <td><input list="story-editors-list" data-bind="story-editor" value="${esc(row.storyEditor || '')}" placeholder="Фамилия" aria-label="Редактор" autocomplete="off"></td>
                     ${renderActions(index, total)}
                 </tr>
             `;
@@ -1529,11 +1498,12 @@
                 );
                 state.editors = normalizeNames(loadedEditors);
 
-                const registeredNames = normalizeNames(
-                    Array.isArray(data.registeredUsers) ? data.registeredUsers : []
+                correspondentNames = normalizeNames(
+                    Array.isArray(data.correspondentNames) ? data.correspondentNames : []
                 );
-                correspondentNames = registeredNames;
-                storyEditorNames = registeredNames;
+                storyEditorNames = normalizeNames(
+                    Array.isArray(data.storyEditorNames) ? data.storyEditorNames : []
+                );
                 updateRegisteredUserOptions();
 
                 ['filter-from', 'filter-to'].forEach((id) => {

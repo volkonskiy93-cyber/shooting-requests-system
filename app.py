@@ -597,6 +597,28 @@ def _parse_schedule_date(value: str) -> Optional[date]:
         return None
 
 
+def _load_staff_names(filename: str) -> list[str]:
+    """Загрузить и нормализовать отдельный список сотрудников."""
+    path = os.path.join(app.root_path, filename)
+    try:
+        with open(path, 'r', encoding='utf-8-sig') as source:
+            raw_names = source.readlines()
+    except OSError:
+        app.logger.warning('Не удалось загрузить список сотрудников: %s', filename)
+        return []
+
+    names = []
+    seen = set()
+    for raw_name in raw_names:
+        name = ' '.join(raw_name.split())
+        key = name.casefold()
+        if not name or key in seen:
+            continue
+        seen.add(key)
+        names.append(name)
+    return sorted(names, key=lambda item: item.casefold())
+
+
 def _story_output_period(anchor: date):
     """Расчётный период, содержащий дату: с 21-го по 20-е следующего месяца."""
     if anchor.day >= 21:
@@ -1056,13 +1078,11 @@ def get_montage_schedule():
         if isinstance(item.get('day'), dict):
             days[item['date']] = item['day']
 
-    registered_users = []
+    correspondent_names = []
+    story_editor_names = []
     if _can_edit_montage_schedule(user):
-        registered_users = [
-            candidate.full_name.strip()
-            for candidate in User.query.filter_by(approval_status=APPROVAL_APPROVED).all()
-            if (candidate.full_name or '').strip()
-        ]
+        correspondent_names = _load_staff_names('Коресспонденты.txt')
+        story_editor_names = _load_staff_names('редакторы.txt')
 
     return jsonify({
         'success': True,
@@ -1072,7 +1092,8 @@ def get_montage_schedule():
         'initialDate': initial_date.isoformat(),
         'maxDate': max_date.isoformat(),
         'days': days,
-        'registeredUsers': sorted(set(registered_users)),
+        'correspondentNames': correspondent_names,
+        'storyEditorNames': story_editor_names,
         'csrfToken': _ensure_csrf_token(),
     })
 
