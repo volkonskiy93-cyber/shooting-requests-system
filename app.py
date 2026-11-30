@@ -1080,9 +1080,11 @@ def get_montage_schedule():
 
     correspondent_names = []
     story_editor_names = []
+    montage_editor_names = []
     if _can_edit_montage_schedule(user):
         correspondent_names = _load_staff_names('Коресспонденты.txt')
         story_editor_names = _load_staff_names('редакторы.txt')
+        montage_editor_names = _load_staff_names('монтажеры.txt')
 
     return jsonify({
         'success': True,
@@ -1094,6 +1096,7 @@ def get_montage_schedule():
         'days': days,
         'correspondentNames': correspondent_names,
         'storyEditorNames': story_editor_names,
+        'montageEditorNames': montage_editor_names,
         'csrfToken': _ensure_csrf_token(),
     })
 

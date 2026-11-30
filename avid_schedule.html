@@ -708,6 +708,7 @@
 
     <datalist id="correspondents-list"></datalist>
     <datalist id="story-editors-list"></datalist>
+    <datalist id="montage-editors-list"></datalist>
 
     <script>
         const START_DATE = '2026-12-01';
@@ -1051,10 +1052,6 @@
             else rows.splice(index, 0, row);
         }
 
-        function editorOptions() {
-            return state.editors.map((name) => `<option value="${esc(name)}"></option>`).join('');
-        }
-
         function fillNameList(id, names) {
             const list = document.getElementById(id);
             if (list) list.innerHTML = names.map((name) => `<option value="${esc(name)}"></option>`).join('');
@@ -1079,6 +1076,7 @@
         function updateRegisteredUserOptions() {
             fillNameList('correspondents-list', correspondentNames);
             fillNameList('story-editors-list', storyEditorNames);
+            fillNameList('montage-editors-list', state.editors);
         }
 
         function renderChrome() {
@@ -1116,7 +1114,7 @@
                             ${room ? '' : '<em>нет графика</em>'}
                         </button>
                         ${canEdit() && room
-                            ? `<input class="room-editor-input" data-room-editor="${number}" value="${esc(room.editor)}" placeholder="Монтажёр" aria-label="Монтажёр AVID ${number}">`
+                            ? `<input class="room-editor-input" list="montage-editors-list" data-room-editor="${number}" value="${esc(room.editor)}" placeholder="Монтажёр" aria-label="Монтажёр AVID ${number}">`
                             : ''}
                     </div>
                 `;
@@ -1290,15 +1288,13 @@
                     <footer class="editor-band">
                         <span>Монтажёр</span>
                         ${editing ? `
-                            <input list="editor-list" data-bind="editor" value="${esc(room.editor)}" placeholder="Фамилия и имя" aria-label="Монтажёр">
-                            <datalist id="editor-list">${editorOptions()}</datalist>
-                            <p class="editor-hint">Монтажёр пока не назначен. После получения полного списка здесь появится автоподстановка.</p>
+                            <input list="montage-editors-list" data-bind="editor" value="${esc(room.editor)}" placeholder="Фамилия и имя" aria-label="Монтажёр">
                         ` : `<strong>${room.editor ? esc(room.editor) : 'Не назначен'}</strong>`}
                         ${showNightEditor ? `
                             <div class="night-editor-block">
                                 <span>Ночной монтажёр</span>
                                 ${editing
-                                    ? `<input list="editor-list" data-bind="night-room-editor" value="${esc(room.nightEditor || '')}" placeholder="Фамилия и имя" aria-label="Ночной монтажёр">`
+                                    ? `<input list="montage-editors-list" data-bind="night-room-editor" value="${esc(room.nightEditor || '')}" placeholder="Фамилия и имя" aria-label="Ночной монтажёр">`
                                     : `<strong>${room.nightEditor ? esc(room.nightEditor) : 'Не назначен'}</strong>`}
                             </div>
                         ` : ''}
@@ -1496,7 +1492,10 @@
                         ? day.rooms.flatMap((room) => [room.editor, room.nightEditor])
                         : []
                 );
-                state.editors = normalizeNames(loadedEditors);
+                state.editors = normalizeNames([
+                    ...loadedEditors,
+                    ...(Array.isArray(data.montageEditorNames) ? data.montageEditorNames : []),
+                ]);
 
                 correspondentNames = normalizeNames(
                     Array.isArray(data.correspondentNames) ? data.correspondentNames : []
@@ -1600,6 +1599,7 @@
             if (!canEdit() || !room) return;
             room.editor = rememberEditor(event.target.value);
             event.target.value = room.editor;
+            fillNameList('montage-editors-list', state.editors);
             saveState();
             markSaved();
             renderPrint();
@@ -1649,8 +1649,7 @@
                 markSaved();
                 renderChrome();
                 renderPrint();
-                const list = document.getElementById('editor-list');
-                if (list) list.innerHTML = editorOptions();
+                fillNameList('montage-editors-list', state.editors);
                 return;
             }
             if (bind === 'night-room-editor') {
@@ -1659,8 +1658,7 @@
                 saveState();
                 markSaved();
                 renderPrint();
-                const list = document.getElementById('editor-list');
-                if (list) list.innerHTML = editorOptions();
+                fillNameList('montage-editors-list', state.editors);
                 return;
             }
             if (bind === 'correspondent-mode') {
