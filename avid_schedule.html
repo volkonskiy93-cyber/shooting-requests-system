@@ -1342,7 +1342,70 @@
             }).join('');
         }
 
-        function render() {
+        function captureViewport() {
+            const tableWrap = document.querySelector('#stage .table-wrap');
+            const active = document.activeElement;
+            let focus = null;
+            if (active?.matches('input, select, textarea')) {
+                const bind = active.dataset.bind;
+                const row = active.closest('[data-index]');
+                const roomEditor = active.dataset.roomEditor;
+                if (bind && row) {
+                    focus = {
+                        type: 'row',
+                        bind,
+                        index: row.dataset.index,
+                        selectionStart: active.selectionStart,
+                        selectionEnd: active.selectionEnd,
+                    };
+                } else if (roomEditor) {
+                    focus = { type: 'room', roomEditor };
+                }
+            }
+            return {
+                x: window.scrollX,
+                y: window.scrollY,
+                tableLeft: tableWrap?.scrollLeft || 0,
+                focus,
+            };
+        }
+
+        function restoreViewport(viewport) {
+            if (!viewport) return;
+            const restore = () => {
+                const tableWrap = document.querySelector('#stage .table-wrap');
+                if (tableWrap) tableWrap.scrollLeft = viewport.tableLeft;
+
+                let target = null;
+                if (viewport.focus?.type === 'row') {
+                    target = document.querySelector(
+                        `#stage [data-index="${viewport.focus.index}"] [data-bind="${viewport.focus.bind}"]`
+                    );
+                } else if (viewport.focus?.type === 'room') {
+                    target = document.querySelector(
+                        `#room-nav [data-room-editor="${viewport.focus.roomEditor}"]`
+                    );
+                }
+                if (target) {
+                    target.focus({ preventScroll: true });
+                    if (
+                        typeof target.setSelectionRange === 'function'
+                        && viewport.focus.selectionStart !== null
+                    ) {
+                        target.setSelectionRange(
+                            viewport.focus.selectionStart,
+                            viewport.focus.selectionEnd
+                        );
+                    }
+                }
+                window.scrollTo(viewport.x, viewport.y);
+            };
+            restore();
+            window.requestAnimationFrame(restore);
+        }
+
+        function render({ preserveViewport = false } = {}) {
+            const viewport = preserveViewport ? captureViewport() : null;
             if (currentDate < minDate) currentDate = minDate;
             if (currentDate > maxDate) currentDate = maxDate;
             if (!state.days[currentDate]) {
@@ -1352,6 +1415,7 @@
             renderChrome();
             renderStage();
             renderPrint();
+            restoreViewport(viewport);
         }
 
         function markSaved() {
@@ -1682,7 +1746,7 @@
                 }
                 saveState();
                 markSaved();
-                render();
+                render({ preserveViewport: true });
                 return;
             }
             if (bind === 'air-mode') {
@@ -1699,7 +1763,7 @@
                 }
                 saveState();
                 markSaved();
-                render();
+                render({ preserveViewport: true });
                 return;
             }
             if (bind !== 'start' && bind !== 'end' && bind !== 'air' && bind !== 'air-picker') return;
@@ -1728,7 +1792,7 @@
             saveState();
             markSaved();
             if (bind === 'start' || bind === 'end' || bind === 'air-picker') {
-                render();
+                render({ preserveViewport: true });
                 return;
             }
             renderChrome();
@@ -1784,7 +1848,7 @@
             }
             saveState();
             markSaved();
-            render();
+            render({ preserveViewport: true });
         });
 
         initializeSchedule();
