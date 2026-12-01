@@ -660,6 +660,7 @@
             <button type="button" class="text-btn" id="print-btn" hidden>Печать дня</button>
             <button type="button" class="text-btn" id="actual-filter-btn" hidden>Фильтр актуалок</button>
             <button type="button" class="text-btn" id="share-schedule-btn" hidden>Отправить график</button>
+            <button type="button" class="text-btn" id="view-mode-btn" hidden>Режим просмотра</button>
             <div class="role-box">
                 <div class="segment" aria-label="Уровень доступа">
                     <span class="access-label" id="access-label">Загрузка доступа…</span>
@@ -743,6 +744,7 @@
         let currentDate = START_DATE;
         let currentRoom = 1;
         let canEditFromServer = false;
+        let viewOnlyMode = false;
         let viewerRole = 'anonymous';
         let csrfToken = '';
         const saveTimers = new Map();
@@ -784,7 +786,7 @@
         }
 
         function canEdit() {
-            return canEditFromServer;
+            return canEditFromServer && !viewOnlyMode;
         }
 
         function currentDay() {
@@ -1093,13 +1095,23 @@
             document.getElementById('next-day').disabled = currentDate >= maxDate;
             document.getElementById('access-label').textContent = canEdit()
                 ? 'Редактирование: администратор / координатор'
-                : 'Только просмотр';
+                : (canEditFromServer ? 'Режим просмотра' : 'Только просмотр');
             document.querySelector('.role-box').hidden =
                 !canEdit() && viewerRole === 'correspondent';
             document.getElementById('mode-note').hidden = canEdit();
-            document.getElementById('print-btn').hidden = !canEdit();
-            document.getElementById('actual-filter-btn').hidden = !canEdit();
-            document.getElementById('share-schedule-btn').hidden = !canEdit();
+            document.getElementById('print-btn').hidden = !canEditFromServer;
+            document.getElementById('actual-filter-btn').hidden = !canEditFromServer;
+            document.getElementById('share-schedule-btn').hidden = !canEditFromServer;
+            const viewModeButton = document.getElementById('view-mode-btn');
+            viewModeButton.hidden = !canEditFromServer;
+            viewModeButton.textContent = viewOnlyMode
+                ? 'Вернуться к редактированию'
+                : 'Режим просмотра';
+            if (canEditFromServer && !saveTimers.size) {
+                document.getElementById('save-state').textContent = viewOnlyMode
+                    ? 'Режим просмотра: поля редактирования временно скрыты.'
+                    : 'Изменения сохраняются в общей системе автоматически.';
+            }
 
             if (day && !roomByNumber(day, currentRoom)) currentRoom = 1;
             const roomCount = day ? day.rooms.length : (parseDate(currentDate).getDay() === 6 ? 4 : 8);
@@ -1596,10 +1608,10 @@
             render();
         });
         document.getElementById('print-btn').addEventListener('click', () => {
-            if (canEdit()) window.print();
+            if (canEditFromServer) window.print();
         });
         document.getElementById('share-schedule-btn').addEventListener('click', async (event) => {
-            if (!canEdit()) return;
+            if (!canEditFromServer) return;
             const button = event.currentTarget;
             const scheduleUrl = `${window.location.origin}/montage-schedule`;
             try {
@@ -1624,8 +1636,13 @@
                 button.textContent = 'Отправить график';
             }, 2200);
         });
+        document.getElementById('view-mode-btn').addEventListener('click', () => {
+            if (!canEditFromServer) return;
+            viewOnlyMode = !viewOnlyMode;
+            render({ preserveViewport: true });
+        });
         document.getElementById('actual-filter-btn').addEventListener('click', () => {
-            if (canEdit()) openActualFilter();
+            if (canEditFromServer) openActualFilter();
         });
         document.getElementById('actual-filter-close').addEventListener('click', () => {
             document.getElementById('actual-filter-dialog').close();
@@ -1686,7 +1703,18 @@
             const row = room.rows[index];
             if (bind === 'correspondent') applyInlineAutocomplete(event.target, correspondentNames);
             if (bind === 'story-editor') applyInlineAutocomplete(event.target, storyEditorNames);
-            if (bind === 'correspondent') row.correspondent = event.target.value;
+            if (bind === 'correspondent') {
+                row.correspondent = event.target.value;
+                const normalizedName = row.correspondent
+                    .replace(/\s+/g, ' ')
+                    .trim()
+                    .toLocaleLowerCase('ru');
+                if (normalizedName === 'завидова а.' && !row.title.trim()) {
+                    row.title = 'Сюжет из регионов';
+                    const titleInput = event.target.closest('tr')?.querySelector('[data-bind="title"]');
+                    if (titleInput) titleInput.value = row.title;
+                }
+            }
             if (bind === 'title') row.title = event.target.value;
             if (bind === 'story-editor') row.storyEditor = event.target.value;
             if (bind === 'air') row.airDate = event.target.value;
