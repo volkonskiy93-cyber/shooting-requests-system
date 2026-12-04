@@ -571,6 +571,36 @@ def _can_edit_montage_schedule(user: Optional[User]) -> bool:
     return bool(user and user.role in ('admin', 'coordinator'))
 
 
+COORDINATOR_ALLOWED_ENDPOINTS = {
+    'index',
+    'login',
+    'logout',
+    'session_csrf',
+    'dashboard',
+    'montage_schedule',
+    'get_montage_schedule',
+    'save_montage_schedule_day',
+    'robots_txt',
+    'static',
+}
+
+
+@app.before_request
+def restrict_coordinator_to_montage():
+    """Координатор монтажа работает только с панелью и графиком монтажа."""
+    user = _get_active_user()
+    if not user or user.role != 'coordinator':
+        return None
+    if request.endpoint in COORDINATOR_ALLOWED_ENDPOINTS:
+        return None
+    if request.path.startswith('/api/'):
+        return jsonify({
+            'success': False,
+            'message': 'Координатору монтажа доступен только график монтажа.',
+        }), 403
+    return redirect(url_for('dashboard'))
+
+
 MONTAGE_SCHEDULE_START_DATE = date(2026, 12, 1)
 
 
@@ -583,11 +613,19 @@ def _date_after_months(value: date, months: int) -> date:
 
 
 def _montage_schedule_window(user: Optional[User] = None):
-    """Окно графика: до двух месяцев для редакторов, пять дней для остальных."""
+    """Окно просмотра: два месяца для редакторов, несколько дней для остальных."""
     today = date.today()
     anchor = max(today, MONTAGE_SCHEDULE_START_DATE)
     max_date = _date_after_months(anchor, 2) if _can_edit_montage_schedule(user) else anchor + timedelta(days=3)
     return max(MONTAGE_SCHEDULE_START_DATE, anchor - timedelta(days=1)), anchor, max_date
+
+
+def _montage_schedule_edit_window(user: Optional[User]):
+    """Администратор редактирует всё окно, координатор — сегодня и ещё два дня."""
+    min_date, initial_date, max_date = _montage_schedule_window(user)
+    if user and user.role == 'coordinator':
+        return initial_date, initial_date + timedelta(days=2)
+    return min_date, max_date
 
 
 def _parse_schedule_date(value: str) -> Optional[date]:
@@ -595,6 +633,76 @@ def _parse_schedule_date(value: str) -> Optional[date]:
         return datetime.strptime((value or '').strip(), '%Y-%m-%d').date()
     except (TypeError, ValueError):
         return None
+
+
+def _schedule_name_matches(schedule_name: str, user_name: str) -> bool:
+    """Сопоставить фамилию из графика с ФИО профиля независимо от порядка слов."""
+    schedule_tokens = re.findall(r'[а-яёa-z-]+', (schedule_name or '').casefold())
+    user_tokens = set(re.findall(r'[а-яёa-z-]+', (user_name or '').casefold()))
+    if not schedule_tokens or not user_tokens:
+        return False
+    return schedule_tokens[0] in user_tokens
+
+
+def _next_user_montage(user: User) -> Optional[dict]:
+    today = date.today()
+    now = datetime.now()
+    rows = MontageScheduleDay.query.filter(
+        MontageScheduleDay.schedule_date >= today,
+        MontageScheduleDay.schedule_date <= _date_after_months(today, 2),
+    ).order_by(MontageScheduleDay.schedule_date.asc()).all()
+
+    candidates = []
+    for schedule_row in rows:
+        item = schedule_row.to_dict()
+        day_payload = item.get('day')
+        if not isinstance(day_payload, dict):
+            continue
+        for room in day_payload.get('rooms') or []:
+            if not isinstance(room, dict):
+                continue
+            for slot in room.get('rows') or []:
+                if (
+                    not isinstance(slot, dict)
+                    or slot.get('type') != 'slot'
+                    or not _schedule_name_matches(slot.get('correspondent', ''), user.full_name or '')
+                ):
+                    continue
+                start_time = str(slot.get('timeStart') or '23:59')
+                try:
+                    starts_at = datetime.strptime(
+                        f'{schedule_row.schedule_date.isoformat()} {start_time}',
+                        '%Y-%m-%d %H:%M',
+                    )
+                except ValueError:
+                    starts_at = datetime.combine(schedule_row.schedule_date, datetime.max.time())
+                end_time = str(slot.get('timeEnd') or start_time)
+                try:
+                    ends_at = datetime.strptime(
+                        f'{schedule_row.schedule_date.isoformat()} {end_time}',
+                        '%Y-%m-%d %H:%M',
+                    )
+                    if ends_at <= starts_at:
+                        ends_at += timedelta(days=1)
+                except ValueError:
+                    ends_at = starts_at
+                if ends_at < now:
+                    continue
+                candidates.append({
+                    'date': schedule_row.schedule_date.isoformat(),
+                    'room': room.get('number'),
+                    'timeStart': slot.get('timeStart') or '',
+                    'timeEnd': slot.get('timeEnd') or '',
+                    'title': slot.get('title') or '',
+                    'editor': room.get('editor') or '',
+                    '_startsAt': starts_at,
+                })
+
+    if not candidates:
+        return None
+    next_montage = min(candidates, key=lambda item: item['_startsAt'])
+    next_montage.pop('_startsAt', None)
+    return next_montage
 
 
 def _load_staff_names(filename: str) -> list[str]:
@@ -1003,8 +1111,51 @@ def dashboard():
     return render_template(
         'dashboard.html',
         user_email=user.email,
+        user_name=user.full_name or user.email,
         user_role=user.role,
     )
+
+
+@app.route('/api/my-day', methods=['GET'])
+def get_my_day():
+    """Сводка для главной панели корреспондента без изменения рабочих данных."""
+    user = _get_active_user()
+    if not user:
+        return jsonify({'success': False, 'message': 'Требуется вход в систему.'}), 401
+    if user.role != 'correspondent':
+        return jsonify({'success': False, 'message': 'Раздел доступен корреспонденту.'}), 403
+
+    today = date.today()
+    period_start, period_end = _story_output_period(today)
+    story_count = StoryOutputEntry.query.filter(
+        StoryOutputEntry.user_id == user.id,
+        StoryOutputEntry.air_date >= period_start,
+        StoryOutputEntry.air_date <= period_end,
+    ).count()
+
+    applications = Application.query.filter(
+        Application.user_id == user.id,
+        Application.created_at >= datetime.now() - timedelta(days=60),
+    ).order_by(Application.created_at.desc()).all()
+
+    return jsonify({
+        'success': True,
+        'today': today.isoformat(),
+        'periodStart': period_start.isoformat(),
+        'periodEnd': period_end.isoformat(),
+        'storyCount': story_count,
+        'applicationCount': len(applications),
+        'nextMontage': _next_user_montage(user),
+        'recentApplications': [
+            {
+                'id': application.id,
+                'title': application.story_title or application.summary or 'Заявка без названия',
+                'contractor': application.contractor or '',
+                'createdAt': application.created_at.isoformat() if application.created_at else None,
+            }
+            for application in applications[:3]
+        ],
+    })
 
 
 @app.route('/story-output')
@@ -1067,6 +1218,7 @@ def get_montage_schedule():
     """Вернуть доступное роли окно графика."""
     user = _get_active_user()
     min_date, initial_date, max_date = _montage_schedule_window(user)
+    edit_min_date, edit_max_date = _montage_schedule_edit_window(user)
     rows = MontageScheduleDay.query.filter(
         MontageScheduleDay.schedule_date >= min_date,
         MontageScheduleDay.schedule_date <= max_date,
@@ -1093,6 +1245,8 @@ def get_montage_schedule():
         'minDate': min_date.isoformat(),
         'initialDate': initial_date.isoformat(),
         'maxDate': max_date.isoformat(),
+        'editMinDate': edit_min_date.isoformat(),
+        'editMaxDate': edit_max_date.isoformat(),
         'days': days,
         'correspondentNames': correspondent_names,
         'storyEditorNames': story_editor_names,
@@ -1111,9 +1265,12 @@ def save_montage_schedule_day(schedule_date):
         return jsonify({'success': False, 'message': 'Недостаточно прав для изменения графика.'}), 403
 
     parsed_date = _parse_schedule_date(schedule_date)
-    min_date, _, max_date = _montage_schedule_window(user)
-    if not parsed_date or parsed_date < min_date or parsed_date > max_date:
-        return jsonify({'success': False, 'message': 'Дата находится вне доступного окна графика.'}), 400
+    edit_min_date, edit_max_date = _montage_schedule_edit_window(user)
+    if not parsed_date or parsed_date < edit_min_date or parsed_date > edit_max_date:
+        return jsonify({
+            'success': False,
+            'message': 'Дата находится вне доступного окна редактирования.',
+        }), 400
 
     payload = request.get_json(silent=True) or {}
     day = payload.get('day')
@@ -1628,7 +1785,7 @@ def approve_user(user_id):
     user.approval_status = APPROVAL_APPROVED
     user.approved_at = datetime.now()
     user.approved_by_email = admin_user.email
-    if user.role not in ['correspondent', 'admin']:
+    if user.role not in ['correspondent', 'coordinator', 'admin']:
         user.role = 'correspondent'
     db.session.commit()
     _security_event(
@@ -1639,6 +1796,40 @@ def approve_user(user_id):
         target_user_email=_mask_email(user.email),
     )
 
+    return jsonify({'success': True, 'user': user.to_dict()})
+
+
+@app.route('/api/admin/users/<int:user_id>/role', methods=['POST'])
+@limiter.limit('30 per hour', key_func=_rate_limit_key_user)
+def update_user_role(user_id):
+    """Назначить корреспонденту роль координатора монтажа или вернуть обычную роль."""
+    admin_user = _get_active_user()
+    if not admin_user:
+        return jsonify({'error': 'Unauthorized'}), 401
+    if not _is_admin(admin_user):
+        return jsonify({'error': 'Forbidden'}), 403
+
+    user = User.query.get_or_404(user_id)
+    if user.role == 'admin':
+        return jsonify({'success': False, 'message': 'Роль администратора изменять нельзя.'}), 400
+
+    payload = request.get_json(silent=True) or {}
+    role = str(payload.get('role') or '').strip().lower()
+    if role not in ('correspondent', 'coordinator'):
+        return jsonify({'success': False, 'message': 'Недопустимая роль пользователя.'}), 400
+
+    previous_role = user.role
+    user.role = role
+    db.session.commit()
+    _security_event(
+        'user_role_updated',
+        user_id=admin_user.id,
+        user_email=_mask_email(admin_user.email),
+        target_user_id=user.id,
+        target_user_email=_mask_email(user.email),
+        previous_role=previous_role,
+        assigned_role=role,
+    )
     return jsonify({'success': True, 'user': user.to_dict()})
 
 

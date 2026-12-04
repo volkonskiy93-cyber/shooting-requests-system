@@ -741,6 +741,8 @@
         };
         let minDate = START_DATE;
         let maxDate = START_DATE;
+        let editMinDate = START_DATE;
+        let editMaxDate = START_DATE;
         let currentDate = START_DATE;
         let currentRoom = 1;
         let canEditFromServer = false;
@@ -786,7 +788,10 @@
         }
 
         function canEdit() {
-            return canEditFromServer && !viewOnlyMode;
+            return canEditFromServer
+                && !viewOnlyMode
+                && currentDate >= editMinDate
+                && currentDate <= editMaxDate;
         }
 
         function currentDay() {
@@ -1095,7 +1100,11 @@
             document.getElementById('next-day').disabled = currentDate >= maxDate;
             document.getElementById('access-label').textContent = canEdit()
                 ? 'Редактирование: администратор / координатор'
-                : (canEditFromServer ? 'Режим просмотра' : 'Только просмотр');
+                : (viewOnlyMode
+                    ? 'Режим просмотра'
+                    : (canEditFromServer && viewerRole === 'coordinator'
+                    ? 'Только просмотр: редактирование доступно на три дня'
+                    : (canEditFromServer ? 'Режим просмотра' : 'Только просмотр')));
             document.querySelector('.role-box').hidden =
                 !canEdit() && viewerRole === 'correspondent';
             document.getElementById('mode-note').hidden = canEdit();
@@ -1110,7 +1119,9 @@
             if (canEditFromServer && !saveTimers.size) {
                 document.getElementById('save-state').textContent = viewOnlyMode
                     ? 'Режим просмотра: поля редактирования временно скрыты.'
-                    : 'Изменения сохраняются в общей системе автоматически.';
+                    : (viewerRole === 'coordinator' && !canEdit()
+                        ? 'Эта дата доступна координатору только для просмотра.'
+                        : 'Изменения сохраняются в общей системе автоматически.');
             }
 
             if (day && !roomByNumber(day, currentRoom)) currentRoom = 1;
@@ -1557,6 +1568,8 @@
 
                 minDate = data.minDate || START_DATE;
                 maxDate = data.maxDate || minDate;
+                editMinDate = data.editMinDate || minDate;
+                editMaxDate = data.editMaxDate || maxDate;
                 currentDate = data.initialDate || minDate;
                 canEditFromServer = Boolean(data.canEdit);
                 viewerRole = data.viewerRole || 'anonymous';
@@ -1588,7 +1601,9 @@
                 });
                 status.textContent = canEdit()
                     ? 'Изменения сохраняются в общей системе автоматически.'
-                    : 'Публичный режим: график доступен только для просмотра.';
+                    : (canEditFromServer && viewerRole === 'coordinator'
+                        ? 'Координатор может редактировать сегодня и следующие два дня.'
+                        : 'Публичный режим: график доступен только для просмотра.');
             } catch (error) {
                 console.error('Не удалось загрузить общий график', error);
                 canEditFromServer = false;

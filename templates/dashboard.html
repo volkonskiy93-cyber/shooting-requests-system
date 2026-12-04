@@ -168,6 +168,114 @@
     font-weight: 700;
 }
 
+.day-montage {
+    grid-column: 1 / -1;
+    min-height: 210px;
+    padding: 30px;
+    border-radius: 30px;
+    background: #1b1814;
+    color: #fff;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: end;
+    gap: 24px;
+}
+
+.day-montage span,
+.day-section-label {
+    display: block;
+    margin-bottom: 12px;
+    color: #a88666;
+    font-size: 0.74rem;
+    font-weight: 700;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+}
+
+.day-montage h2 {
+    margin-bottom: 10px;
+    font-size: clamp(2rem, 4vw, 3.2rem);
+    letter-spacing: -0.05em;
+}
+
+.day-montage p {
+    color: rgba(255, 255, 255, 0.72);
+    line-height: 1.6;
+}
+
+.day-montage-link,
+.day-action {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 48px;
+    padding: 0 18px;
+    border-radius: 16px;
+    font-weight: 700;
+}
+
+.day-montage-link {
+    background: #fff;
+    color: #1b1814;
+}
+
+.day-stat {
+    min-height: 150px;
+}
+
+.day-stat strong {
+    display: block;
+    margin-bottom: 8px;
+    font-size: 2.8rem;
+    line-height: 1;
+    letter-spacing: -0.06em;
+}
+
+.day-actions,
+.day-recent {
+    grid-column: 1 / -1;
+    padding: 28px;
+    border-radius: 30px;
+    background: #fff;
+    border: 1px solid var(--border-soft);
+}
+
+.day-actions-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 10px;
+}
+
+.day-action {
+    border: 1px solid var(--border-strong);
+    background: rgba(17, 17, 17, 0.03);
+}
+
+.day-recent-list {
+    display: grid;
+    gap: 10px;
+}
+
+.day-recent-item {
+    padding: 14px 0;
+    border-top: 1px solid var(--border-soft);
+}
+
+.day-recent-item:first-child {
+    border-top: 0;
+}
+
+.day-recent-item strong,
+.day-recent-item span {
+    display: block;
+}
+
+.day-recent-item span {
+    margin-top: 4px;
+    color: var(--text-muted);
+    font-size: 0.84rem;
+}
+
 @media (max-width: 768px) {
     .container {
         padding: 12px;
@@ -192,6 +300,20 @@
         padding: 22px 18px;
     }
 
+    .day-montage {
+        grid-template-columns: 1fr;
+        align-items: start;
+        padding: 24px 20px;
+    }
+
+    .day-montage-link {
+        width: 100%;
+    }
+
+    .day-actions-grid {
+        grid-template-columns: 1fr;
+    }
+
 }
 {% endblock %}
 
@@ -202,10 +324,10 @@
             <div class="dashboard-kicker">
                 {% if user_role == 'admin' %}Администратор{% elif user_role == 'coordinator' %}Координатор{% else %}Корреспондент{% endif %}
             </div>
-            <h1>{{ 'Моя рабочая панель' if user_role == 'correspondent' else 'Рабочая панель' }}</h1>
+            <h1>{{ 'Мой день' if user_role == 'correspondent' else 'Рабочая панель' }}</h1>
             <p>
                 {% if user_role == 'correspondent' %}
-                Отправляйте заявки, ведите личную выработку и просматривайте график монтажа.
+                {{ user_name }}, здесь собраны ваши ближайшие задачи и рабочие разделы.
                 {% else %}
                 Здесь собраны доступные разделы системы подачи заявок и графика монтажа.
                 {% endif %}
@@ -219,23 +341,44 @@
 
         <section class="dashboard-grid">
             {% if user_role == 'correspondent' %}
-            <a href="/forms" class="dashboard-card dashboard-card-wide">
-                <span>Заявки</span>
-                <h2>Отправить заявку</h2>
-                <p>Открыть формы ТТК, ТМК и заявки продюсерам.</p>
-            </a>
+            <article class="day-montage">
+                <div>
+                    <span>Ближайший монтаж</span>
+                    <h2 id="day-montage-title">Загружаем график…</h2>
+                    <p id="day-montage-details">Проверяем ближайшие записи на монтаж.</p>
+                </div>
+                <a class="day-montage-link" href="/montage-schedule">Открыть график</a>
+            </article>
 
-            <a href="/story-output" class="dashboard-card">
-                <span>Сюжеты в эфире</span>
+            <a href="/story-output" class="dashboard-card day-stat">
+                <span>Текущий период</span>
+                <strong id="day-story-count">—</strong>
                 <h2>Моя выработка</h2>
-                <p>Добавить вышедший сюжет и посмотреть личный итог за период.</p>
+                <p id="day-period-label">Загружаем период…</p>
             </a>
 
-            <a href="/montage-schedule" class="dashboard-card">
-                <span>Аппаратные AVID</span>
-                <h2>График монтажа</h2>
-                <p>Посмотреть актуальный график монтажных аппаратных.</p>
+            <a href="/forms" class="dashboard-card day-stat">
+                <span>Последние 60 дней</span>
+                <strong id="day-application-count">—</strong>
+                <h2>Мои заявки</h2>
+                <p>Отправленные заявки и быстрый переход к созданию новой.</p>
             </a>
+
+            <section class="day-actions">
+                <div class="day-section-label">Быстрые действия</div>
+                <div class="day-actions-grid">
+                    <a class="day-action" href="/forms">Отправить заявку</a>
+                    <a class="day-action" href="/story-output">Добавить сюжет</a>
+                    <a class="day-action" href="/montage-schedule">Посмотреть график</a>
+                </div>
+            </section>
+
+            <section class="day-recent">
+                <div class="day-section-label">Последние заявки</div>
+                <div class="day-recent-list" id="day-recent-list">
+                    <div class="day-recent-item">Загружаем заявки…</div>
+                </div>
+            </section>
             {% else %}
             {% if user_role == 'admin' %}
             <a href="/admin" class="dashboard-card dashboard-card-wide">
@@ -248,9 +391,16 @@
             <a href="/montage-schedule" class="dashboard-card dashboard-card-full">
                 <span>Аппаратные AVID</span>
                 <h2>График монтажа</h2>
-                <p>Открыть и редактировать график монтажных аппаратных.</p>
+                <p>
+                    {% if user_role == 'coordinator' %}
+                    Просматривать весь график и редактировать сегодня и следующие два дня.
+                    {% else %}
+                    Открыть и редактировать график монтажных аппаратных.
+                    {% endif %}
+                </p>
             </a>
 
+            {% if user_role == 'admin' %}
             <a href="/forms" class="dashboard-card">
                 <span>Панель заявок</span>
                 <h2>Заявки</h2>
@@ -263,6 +413,7 @@
                 <p>Посмотреть количество и список вышедших сюжетов за период с 21-го по 20-е.</p>
             </a>
             {% endif %}
+            {% endif %}
         </section>
 
     </div>
@@ -271,6 +422,84 @@
 
 {% block scripts %}
 <script>
+{% if user_role == 'correspondent' %}
+function formatDayDate(value) {
+    if (!value) return '';
+    return new Intl.DateTimeFormat('ru-RU', {
+        day: 'numeric',
+        month: 'long',
+        year: 'numeric',
+    }).format(new Date(`${value}T12:00:00`));
+}
+
+function renderRecentApplications(applications) {
+    const container = document.getElementById('day-recent-list');
+    container.replaceChildren();
+    if (!applications.length) {
+        const empty = document.createElement('div');
+        empty.className = 'day-recent-item';
+        empty.textContent = 'За последние 60 дней заявок пока нет.';
+        container.appendChild(empty);
+        return;
+    }
+
+    applications.forEach((application) => {
+        const item = document.createElement('div');
+        item.className = 'day-recent-item';
+        const title = document.createElement('strong');
+        title.textContent = application.title;
+        const details = document.createElement('span');
+        const createdAt = application.createdAt
+            ? formatDayDate(application.createdAt.slice(0, 10))
+            : '';
+        details.textContent = [application.contractor, createdAt].filter(Boolean).join(' · ');
+        item.append(title, details);
+        container.appendChild(item);
+    });
+}
+
+async function loadMyDay() {
+    const response = await fetch('/api/my-day', {
+        credentials: 'same-origin',
+        cache: 'no-store',
+    });
+    const data = await response.json();
+    if (!response.ok || !data.success) {
+        throw new Error(data.message || 'Не удалось загрузить панель.');
+    }
+
+    document.getElementById('day-story-count').textContent = data.storyCount;
+    document.getElementById('day-application-count').textContent = data.applicationCount;
+    document.getElementById('day-period-label').textContent =
+        `${formatDayDate(data.periodStart)} — ${formatDayDate(data.periodEnd)}`;
+
+    const montageTitle = document.getElementById('day-montage-title');
+    const montageDetails = document.getElementById('day-montage-details');
+    if (data.nextMontage) {
+        montageTitle.textContent = data.nextMontage.title || `AVID ${data.nextMontage.room}`;
+        const time = [data.nextMontage.timeStart, data.nextMontage.timeEnd]
+            .filter(Boolean)
+            .join('–');
+        montageDetails.textContent = [
+            formatDayDate(data.nextMontage.date),
+            time,
+            data.nextMontage.room ? `AVID ${data.nextMontage.room}` : '',
+            data.nextMontage.editor ? `Монтажёр: ${data.nextMontage.editor}` : '',
+        ].filter(Boolean).join(' · ');
+    } else {
+        montageTitle.textContent = 'Монтаж пока не назначен';
+        montageDetails.textContent = 'Ближайших записей в графике не найдено.';
+    }
+
+    renderRecentApplications(data.recentApplications || []);
+}
+
+loadMyDay().catch((error) => {
+    document.getElementById('day-montage-title').textContent = 'Не удалось загрузить данные';
+    document.getElementById('day-montage-details').textContent = error.message;
+});
+{% endif %}
+
 async function handleDashboardLogout() {
     await window.fetchWithCsrfRetry('/logout', {
         method: 'POST',

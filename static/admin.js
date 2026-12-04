@@ -296,16 +296,29 @@ function renderUsers() {
             pending: 'Ожидает',
             rejected: 'Доступ закрыт',
         }[accessStatus] || accessStatus;
-        const roleLabel = user.role === 'admin' ? 'Администратор' : 'Корреспондент';
+        const roleLabel = {
+            admin: 'Администратор',
+            coordinator: 'Координатор монтажа',
+            correspondent: 'Корреспондент',
+        }[user.role] || user.role;
         const isAdmin = user.role === 'admin';
         const me = window.CURRENT_ADMIN_USER_ID;
         const canDelete = !isAdmin && typeof me === 'number' && user.id !== me;
+        const roleControl = isAdmin
+            ? `<span class="user-role-badge">${roleLabel}</span>`
+            : `
+                <select id="user-role-${user.id}" aria-label="Роль пользователя">
+                    <option value="correspondent" ${user.role === 'correspondent' ? 'selected' : ''}>Корреспондент</option>
+                    <option value="coordinator" ${user.role === 'coordinator' ? 'selected' : ''}>Координатор монтажа</option>
+                </select>
+                <button class="btn" type="button" onclick="updateUserRole(${user.id})">Сохранить роль</button>
+            `;
 
         return `
             <tr>
                 <td>${escapeHtml(user.fullName || 'Без имени')}</td>
                 <td>${escapeHtml(user.email || '—')}</td>
-                <td><span class="user-role-badge">${roleLabel}</span></td>
+                <td>${roleControl}</td>
                 <td><span class="user-access-badge ${accessStatus}">${accessLabel}</span></td>
                 <td class="table-meta">${createdAt}</td>
                 <td class="table-meta">${approvedAt}</td>
@@ -353,6 +366,17 @@ async function approveUser(userId) {
     await postAdminAction(`/api/admin/users/${userId}/approve`);
 }
 
+async function updateUserRole(userId) {
+    const role = document.getElementById(`user-role-${userId}`)?.value;
+    if (!role) return;
+    const roleName = role === 'coordinator' ? 'координатора монтажа' : 'корреспондента';
+    if (!confirm(`Назначить этому пользователю роль ${roleName}?`)) return;
+    await postAdminAction(`/api/admin/users/${userId}/role`, {
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ role }),
+    });
+}
+
 async function rejectUser(userId) {
     if (!confirm('Отклонить доступ этому пользователю?')) return;
     await postAdminAction(`/api/admin/users/${userId}/reject`);
@@ -370,11 +394,12 @@ async function deleteUser(userId) {
     await postAdminAction(`/api/admin/users/${userId}/delete`);
 }
 
-async function postAdminAction(url) {
+async function postAdminAction(url, options = {}) {
     try {
         const response = await window.fetchWithCsrfRetry(url, {
             method: 'POST',
-            headers: csrfHeaders(),
+            ...options,
+            headers: csrfHeaders(options.headers || {}),
         });
         const data = await readJsonResponse(response);
         if (!data.success) {
