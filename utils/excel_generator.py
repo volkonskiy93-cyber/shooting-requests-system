@@ -193,6 +193,26 @@ def _prepare_figaro_without_main_kit(ws):
             _set_cell_value(ws, ws.cell(row=row_idx, column=1), value, force_black=False)
 
 
+def _is_wide_angle_lens(value):
+    normalized = str(value or "").strip().lower()
+    return "широкоуголь" in normalized and (
+        "объектив" in normalized or "линз" in normalized
+    )
+
+
+def _remove_ttk_wide_angle_lens(ws):
+    """Удаляет широкоугольный объектив из шаблона заявки ТТК."""
+    for row in ws.iter_rows():
+        for cell in row:
+            if not _is_wide_angle_lens(cell.value):
+                continue
+
+            _clear_cell_value(ws, cell)
+            if cell.column == 2:
+                _clear_cell_value(ws, ws.cell(row=cell.row, column=3))
+                _clear_cell_value(ws, ws.cell(row=cell.row, column=4))
+
+
 def _apply_equipment(ws, equipment, contractor=None, without_main_kit=False):
     """
     Заполняет таблицу оборудования. 
@@ -234,7 +254,15 @@ def _apply_equipment(ws, equipment, contractor=None, without_main_kit=False):
                 _clear_cell_value(ws, cell_choice)
                 _clear_cell_value(ws, cell_qty)
 
-    for idx, eq in enumerate(equipment):
+    filtered_equipment = [
+        eq for eq in equipment
+        if not (
+            contractor == 'ttk'
+            and _is_wide_angle_lens(eq.get("additional"))
+        )
+    ]
+
+    for idx, eq in enumerate(filtered_equipment):
         # Если есть rowIndex (из UI), используем его, иначе используем порядковый номер
         ui_row_index = eq.get("rowIndex")
         if ui_row_index is not None:
@@ -401,6 +429,7 @@ def create_excel_document(form_data, application_id):
                 contractor='ttk',
                 without_main_kit=without_main_kit
             )
+            _remove_ttk_wide_angle_lens(ws)
 
         # Сохранение
         temp_file = tempfile.NamedTemporaryFile(delete=False, suffix=".xlsx")
