@@ -758,24 +758,39 @@
         let correspondentNames = [];
         let storyEditorNames = [];
 
-        function saveState() {
-            if (!canEdit()) return;
-            const dateToSave = currentDate;
+        function canEditDate(date) {
+            return canEditFromServer
+                && !viewOnlyMode
+                && date >= editMinDate
+                && date <= editMaxDate;
+        }
+
+        function queueSaveDate(dateToSave) {
+            if (!canEditDate(dateToSave)) return;
             localRevisions.set(dateToSave, (localRevisions.get(dateToSave) || 0) + 1);
             if (conflictedDates.has(dateToSave)) {
-                const node = document.getElementById('save-state');
-                node.textContent = 'Есть более новая версия этого дня. Обновите страницу.';
-                node.classList.remove('is-fresh');
+                if (dateToSave === currentDate) {
+                    const node = document.getElementById('save-state');
+                    node.textContent = 'Есть более новая версия этого дня. Обновите страницу.';
+                    node.classList.remove('is-fresh');
+                }
                 return;
             }
             window.clearTimeout(saveTimers.get(dateToSave));
-            const node = document.getElementById('save-state');
-            node.textContent = 'Сохранение изменений…';
-            node.classList.remove('is-fresh');
+            if (dateToSave === currentDate) {
+                const node = document.getElementById('save-state');
+                node.textContent = 'Сохранение изменений…';
+                node.classList.remove('is-fresh');
+            }
             saveTimers.set(dateToSave, window.setTimeout(() => {
                 saveTimers.delete(dateToSave);
                 persistDate(dateToSave);
             }, 450));
+        }
+
+        function saveState() {
+            if (!canEdit()) return;
+            queueSaveDate(currentDate);
         }
 
         async function persistDate(dateToSave) {
@@ -845,10 +860,7 @@
         }
 
         function canEdit() {
-            return canEditFromServer
-                && !viewOnlyMode
-                && currentDate >= editMinDate
-                && currentDate <= editMaxDate;
+            return canEditDate(currentDate);
         }
 
         function currentDay() {
@@ -935,6 +947,26 @@
             if (/^\d{4}-\d{2}-\d{2}$/.test(text)) return text;
             const match = text.match(/^(\d{2})\.(\d{2})\.(\d{4})$/);
             return match ? `${match[3]}-${match[2]}-${match[1]}` : '';
+        }
+
+        function syncActualAirDate(row, scheduleDate = currentDate) {
+            if (!row || row.type !== 'slot' || !row.isActual) return false;
+            const changed = row.airDate !== scheduleDate || row.airDateMode === 'date';
+            row.airDate = scheduleDate;
+            delete row.airDateMode;
+            return changed;
+        }
+
+        function syncDayActualAirDates(date = currentDate) {
+            const day = state.days[date];
+            if (!day?.rooms) return false;
+            let changed = false;
+            day.rooms.forEach((room) => {
+                (room.rows || []).forEach((row) => {
+                    if (syncActualAirDate(row, date)) changed = true;
+                });
+            });
+            return changed;
         }
 
         function surname(fullName) {
@@ -1262,7 +1294,9 @@
                     </td>
                     <td><input data-bind="title" value="${esc(row.title)}" placeholder="Сюжет" aria-label="Название сюжета"></td>
                     <td>
-                        <div class="air-choice">
+                        ${row.isActual
+                            ? `<div class="cell-text" title="Для актуалки эфир совпадает с днём графика">${esc(formatShort(row.airDate || currentDate))}</div>`
+                            : `<div class="air-choice">
                             <select class="air-mode" data-bind="air-mode" aria-label="Вариант даты эфира">
                                 <option value="empty" ${!row.airDate && row.airDateMode !== 'date' ? 'selected' : ''}>Не указана</option>
                                 <option value="date" ${(row.airDate && row.airDate !== 'По готовности') || row.airDateMode === 'date' ? 'selected' : ''}>Выбрать дату</option>
@@ -1271,7 +1305,7 @@
                             ${(row.airDate && row.airDate !== 'По готовности') || row.airDateMode === 'date'
                                 ? `<input class="air-date" type="date" data-bind="air-picker" value="${esc(airIso(row.airDate))}" aria-label="Дата эфира">`
                                 : ''}
-                        </div>
+                        </div>`}
                     </td>
                     <td><input list="story-editors-list" data-bind="story-editor" value="${esc(row.storyEditor || '')}" placeholder="Фамилия" aria-label="Редактор" autocomplete="off"></td>
                     ${renderActions(index, total)}
@@ -1496,6 +1530,9 @@
                 state.days[currentDate] = blankDay(currentDate);
                 saveState();
             }
+            if (syncDayActualAirDates(currentDate) && canEdit()) {
+                saveState();
+            }
             renderChrome();
             renderStage();
             renderPrint();
@@ -1668,6 +1705,14 @@
                     input.min = minDate;
                     input.max = maxDate;
                 });
+
+                // Для уже существующих актуалок проставляем эфир = день графика и сохраняем.
+                Object.keys(state.days).forEach((date) => {
+                    if (syncDayActualAirDates(date) && canEditDate(date)) {
+                        queueSaveDate(date);
+                    }
+                });
+
                 status.textContent = canEdit()
                     ? 'Изменения сохраняются в общей системе автоматически.'
                     : (canEditFromServer && viewerRole === 'coordinator'
@@ -1855,6 +1900,9 @@
                     row.timeEnd = row.normalTimeEnd || '';
                     delete row.normalTimeStart;
                     delete row.normalTimeEnd;
+                }
+                if (row.isActual) {
+                    syncActualAirDate(row, currentDate);
                 }
                 saveState();
                 markSaved();

@@ -642,6 +642,48 @@ def _parse_schedule_date(value: str) -> Optional[date]:
         return None
 
 
+def _montage_day_needs_actual_air_sync(day: dict, schedule_date: date) -> bool:
+    air_date = schedule_date.isoformat()
+    rooms = day.get('rooms')
+    if not isinstance(rooms, list):
+        return False
+    for room in rooms:
+        if not isinstance(room, dict):
+            continue
+        rows = room.get('rows')
+        if not isinstance(rows, list):
+            continue
+        for row in rows:
+            if not isinstance(row, dict) or row.get('type') == 'break':
+                continue
+            if not (row.get('isActual') or row.get('isNightActual')):
+                continue
+            if row.get('airDate') != air_date or 'airDateMode' in row:
+                return True
+    return False
+
+
+def _normalize_montage_day_actual_air_dates(day: dict, schedule_date: date) -> dict:
+    """У актуалок дата эфира всегда совпадает с днём графика."""
+    air_date = schedule_date.isoformat()
+    rooms = day.get('rooms')
+    if not isinstance(rooms, list):
+        return day
+    for room in rooms:
+        if not isinstance(room, dict):
+            continue
+        rows = room.get('rows')
+        if not isinstance(rows, list):
+            continue
+        for row in rows:
+            if not isinstance(row, dict) or row.get('type') == 'break':
+                continue
+            if row.get('isActual') or row.get('isNightActual'):
+                row['airDate'] = air_date
+                row.pop('airDateMode', None)
+    return day
+
+
 def _schedule_name_matches(schedule_name: str, user_name: str) -> bool:
     """Сопоставить фамилию из графика с ФИО профиля независимо от порядка слов."""
     schedule_tokens = re.findall(r'[а-яёa-z-]+', (schedule_name or '').casefold())
@@ -1233,23 +1275,43 @@ def get_montage_schedule():
 
     days = {}
     day_versions = {}
+    schedule_dirty = False
+    can_edit_schedule = _can_edit_montage_schedule(user)
     for row in rows:
         item = row.to_dict()
-        if isinstance(item.get('day'), dict):
-            days[item['date']] = item['day']
-            day_versions[item['date']] = item.get('updatedAt')
+        day_payload = item.get('day')
+        if not isinstance(day_payload, dict):
+            continue
+        needs_sync = _montage_day_needs_actual_air_sync(day_payload, row.schedule_date)
+        normalized_day = _normalize_montage_day_actual_air_dates(day_payload, row.schedule_date)
+        days[item['date']] = normalized_day
+        day_versions[item['date']] = item.get('updatedAt')
+        if (
+            needs_sync
+            and can_edit_schedule
+            and edit_min_date <= row.schedule_date <= edit_max_date
+        ):
+            saved_at = datetime.now()
+            row.payload = json.dumps(normalized_day, ensure_ascii=False, separators=(',', ':'))
+            row.updated_by_user_id = user.id
+            row.updated_at = saved_at
+            day_versions[item['date']] = saved_at.isoformat()
+            schedule_dirty = True
+
+    if schedule_dirty:
+        db.session.commit()
 
     correspondent_names = []
     story_editor_names = []
     montage_editor_names = []
-    if _can_edit_montage_schedule(user):
+    if can_edit_schedule:
         correspondent_names = _load_staff_names('Коресспонденты.txt')
         story_editor_names = _load_staff_names('редакторы.txt')
         montage_editor_names = _load_staff_names('монтажеры.txt')
 
     return jsonify({
         'success': True,
-        'canEdit': _can_edit_montage_schedule(user),
+        'canEdit': can_edit_schedule,
         'viewerRole': (user.role or 'correspondent') if user else 'anonymous',
         'minDate': min_date.isoformat(),
         'initialDate': initial_date.isoformat(),
@@ -1289,6 +1351,7 @@ def save_montage_schedule_day(schedule_date):
     if len(day['rooms']) > 8:
         return jsonify({'success': False, 'message': 'В графике не может быть больше восьми аппаратных.'}), 400
 
+    day = _normalize_montage_day_actual_air_dates(day, parsed_date)
     serialized = json.dumps(day, ensure_ascii=False, separators=(',', ':'))
     if len(serialized.encode('utf-8')) > 1024 * 1024:
         return jsonify({'success': False, 'message': 'Данные графика слишком велики.'}), 413
