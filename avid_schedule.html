@@ -750,41 +750,98 @@
         let viewerRole = 'anonymous';
         let csrfToken = '';
         const saveTimers = new Map();
+        const savesInFlight = new Set();
+        const pendingSaves = new Set();
+        const localRevisions = new Map();
+        const conflictedDates = new Set();
+        let dayVersions = {};
         let correspondentNames = [];
         let storyEditorNames = [];
 
         function saveState() {
             if (!canEdit()) return;
             const dateToSave = currentDate;
+            localRevisions.set(dateToSave, (localRevisions.get(dateToSave) || 0) + 1);
+            if (conflictedDates.has(dateToSave)) {
+                const node = document.getElementById('save-state');
+                node.textContent = 'Есть более новая версия этого дня. Обновите страницу.';
+                node.classList.remove('is-fresh');
+                return;
+            }
             window.clearTimeout(saveTimers.get(dateToSave));
             const node = document.getElementById('save-state');
             node.textContent = 'Сохранение изменений…';
             node.classList.remove('is-fresh');
-            saveTimers.set(dateToSave, window.setTimeout(async () => {
-                try {
-                    const response = await fetch(`/api/montage-schedule/${dateToSave}`, {
-                        method: 'PUT',
-                        credentials: 'same-origin',
-                        headers: {
-                            'Content-Type': 'application/json',
-                            'X-CSRF-Token': csrfToken,
-                        },
-                        body: JSON.stringify({ day: state.days[dateToSave] }),
-                    });
-                    const data = await response.json();
-                    if (!response.ok || !data.success) {
-                        throw new Error(data.message || `HTTP ${response.status}`);
+            saveTimers.set(dateToSave, window.setTimeout(() => {
+                saveTimers.delete(dateToSave);
+                persistDate(dateToSave);
+            }, 450));
+        }
+
+        async function persistDate(dateToSave) {
+            if (conflictedDates.has(dateToSave)) return;
+            if (savesInFlight.has(dateToSave)) {
+                pendingSaves.add(dateToSave);
+                return;
+            }
+
+            savesInFlight.add(dateToSave);
+            const revisionToSave = localRevisions.get(dateToSave) || 0;
+            const node = document.getElementById('save-state');
+            try {
+                const response = await fetch(`/api/montage-schedule/${dateToSave}`, {
+                    method: 'PUT',
+                    credentials: 'same-origin',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'X-CSRF-Token': csrfToken,
+                    },
+                    body: JSON.stringify({
+                        day: state.days[dateToSave],
+                        expectedUpdatedAt: dayVersions[dateToSave] || null,
+                    }),
+                });
+                const data = await response.json();
+                if (!response.ok || !data.success) {
+                    if (response.status === 409 || data.conflict) {
+                        conflictedDates.add(dateToSave);
+                        throw new Error(data.message || 'График изменён на другом устройстве.');
                     }
+                    throw new Error(data.message || `HTTP ${response.status}`);
+                }
+                dayVersions[dateToSave] = data.updatedAt;
+                if (currentDate === dateToSave) {
                     node.textContent = 'Сохранено в общей системе';
                     node.classList.add('is-fresh');
-                } catch (error) {
-                    console.error('Не удалось сохранить график', error);
-                    node.textContent = `Не удалось сохранить: ${error.message}`;
-                    node.classList.remove('is-fresh');
-                } finally {
-                    saveTimers.delete(dateToSave);
                 }
-            }, 450));
+            } catch (error) {
+                console.error('Не удалось сохранить график', error);
+                if (currentDate === dateToSave) {
+                    node.textContent = conflictedDates.has(dateToSave)
+                        ? `Сохранение остановлено: ${error.message}`
+                        : `Не удалось сохранить: ${error.message}`;
+                    node.classList.remove('is-fresh');
+                }
+                if (conflictedDates.has(dateToSave)) {
+                    window.alert(
+                        'Этот день изменён на другом устройстве. Ваши данные не перезаписали новую версию. ' +
+                        'Обновите страницу и внесите изменение повторно.'
+                    );
+                }
+            } finally {
+                savesInFlight.delete(dateToSave);
+                const hasNewerChanges = (localRevisions.get(dateToSave) || 0) > revisionToSave;
+                if (
+                    !conflictedDates.has(dateToSave)
+                    && (pendingSaves.delete(dateToSave) || hasNewerChanges)
+                ) {
+                    window.clearTimeout(saveTimers.get(dateToSave));
+                    saveTimers.set(dateToSave, window.setTimeout(() => {
+                        saveTimers.delete(dateToSave);
+                        persistDate(dateToSave);
+                    }, 0));
+                }
+            }
         }
 
         function canEdit() {
@@ -1116,7 +1173,11 @@
             viewModeButton.textContent = viewOnlyMode
                 ? 'Вернуться к редактированию'
                 : 'Режим просмотра';
-            if (canEditFromServer && !saveTimers.size) {
+            if (conflictedDates.has(currentDate)) {
+                document.getElementById('save-state').textContent =
+                    'Есть более новая версия этого дня. Обновите страницу.';
+                document.getElementById('save-state').classList.remove('is-fresh');
+            } else if (canEditFromServer && !saveTimers.size && !savesInFlight.size) {
                 document.getElementById('save-state').textContent = viewOnlyMode
                     ? 'Режим просмотра: поля редактирования временно скрыты.'
                     : (viewerRole === 'coordinator' && !canEdit()
@@ -1443,6 +1504,11 @@
 
         function markSaved() {
             const node = document.getElementById('save-state');
+            if (conflictedDates.has(currentDate)) {
+                node.textContent = 'Есть более новая версия этого дня. Обновите страницу.';
+                node.classList.remove('is-fresh');
+                return;
+            }
             node.textContent = 'Сохранение изменений…';
             node.classList.remove('is-fresh');
         }
@@ -1575,6 +1641,9 @@
                 viewerRole = data.viewerRole || 'anonymous';
                 csrfToken = data.csrfToken || '';
                 state.days = data.days && typeof data.days === 'object' ? data.days : {};
+                dayVersions = data.dayVersions && typeof data.dayVersions === 'object'
+                    ? data.dayVersions
+                    : {};
 
                 const loadedEditors = Object.values(state.days).flatMap((day) =>
                     Array.isArray(day?.rooms)

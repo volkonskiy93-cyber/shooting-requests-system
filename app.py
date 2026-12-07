@@ -36,7 +36,8 @@ import re
 import tempfile
 from flask import after_this_request
 from datetime import date, datetime
-from sqlalchemy import inspect, text
+from sqlalchemy import inspect, text, update
+from sqlalchemy.exc import IntegrityError
 import pyotp
 
 # Загрузка переменных окружения из .env
@@ -1225,10 +1226,12 @@ def get_montage_schedule():
     ).order_by(MontageScheduleDay.schedule_date.asc()).all()
 
     days = {}
+    day_versions = {}
     for row in rows:
         item = row.to_dict()
         if isinstance(item.get('day'), dict):
             days[item['date']] = item['day']
+            day_versions[item['date']] = item.get('updatedAt')
 
     correspondent_names = []
     story_editor_names = []
@@ -1248,6 +1251,7 @@ def get_montage_schedule():
         'editMinDate': edit_min_date.isoformat(),
         'editMaxDate': edit_max_date.isoformat(),
         'days': days,
+        'dayVersions': day_versions,
         'correspondentNames': correspondent_names,
         'storyEditorNames': story_editor_names,
         'montageEditorNames': montage_editor_names,
@@ -1283,20 +1287,76 @@ def save_montage_schedule_day(schedule_date):
     if len(serialized.encode('utf-8')) > 1024 * 1024:
         return jsonify({'success': False, 'message': 'Данные графика слишком велики.'}), 413
 
-    row = MontageScheduleDay.query.filter_by(schedule_date=parsed_date).first()
-    if not row:
-        row = MontageScheduleDay(schedule_date=parsed_date, payload=serialized)
-        db.session.add(row)
+    if 'expectedUpdatedAt' not in payload:
+        return jsonify({
+            'success': False,
+            'conflict': True,
+            'message': 'Страница графика устарела. Обновите её перед сохранением.',
+        }), 409
+
+    expected_updated_at = payload.get('expectedUpdatedAt')
+    saved_at = datetime.now()
+
+    if expected_updated_at:
+        try:
+            expected_datetime = datetime.fromisoformat(str(expected_updated_at))
+        except (TypeError, ValueError):
+            return jsonify({
+                'success': False,
+                'conflict': True,
+                'message': 'Версия графика устарела. Обновите страницу.',
+            }), 409
+
+        result = db.session.execute(
+            update(MontageScheduleDay)
+            .where(
+                MontageScheduleDay.schedule_date == parsed_date,
+                MontageScheduleDay.updated_at == expected_datetime,
+            )
+            .values(
+                payload=serialized,
+                updated_by_user_id=user.id,
+                updated_at=saved_at,
+            )
+        )
+        if result.rowcount != 1:
+            db.session.rollback()
+            return jsonify({
+                'success': False,
+                'conflict': True,
+                'message': 'Этот день уже изменён на другом устройстве. Обновите страницу.',
+            }), 409
+        db.session.commit()
     else:
-        row.payload = serialized
-    row.updated_by_user_id = user.id
-    row.updated_at = datetime.now()
-    db.session.commit()
+        existing_row = MontageScheduleDay.query.filter_by(schedule_date=parsed_date).first()
+        if existing_row:
+            return jsonify({
+                'success': False,
+                'conflict': True,
+                'message': 'Этот день уже создан или изменён на другом устройстве. Обновите страницу.',
+            }), 409
+
+        row = MontageScheduleDay(
+            schedule_date=parsed_date,
+            payload=serialized,
+            updated_by_user_id=user.id,
+            updated_at=saved_at,
+        )
+        db.session.add(row)
+        try:
+            db.session.commit()
+        except IntegrityError:
+            db.session.rollback()
+            return jsonify({
+                'success': False,
+                'conflict': True,
+                'message': 'Этот день уже создан на другом устройстве. Обновите страницу.',
+            }), 409
 
     return jsonify({
         'success': True,
         'date': parsed_date.isoformat(),
-        'updatedAt': row.updated_at.isoformat(),
+        'updatedAt': saved_at.isoformat(),
     })
 
 
