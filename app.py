@@ -614,11 +614,14 @@ def _date_after_months(value: date, months: int) -> date:
 
 
 def _montage_schedule_window(user: Optional[User] = None):
-    """Окно просмотра: история с даты старта и +2 месяца для редакторов, несколько дней для остальных."""
+    """Окно просмотра по роли: админ — история, координатор — сегодня+2, остальные — короткое окно."""
     today = date.today()
     anchor = max(today, MONTAGE_SCHEDULE_START_DATE)
+    if user and user.role == 'coordinator':
+        # Координатор видит и правит только текущий день и ещё два вперёд.
+        return anchor, anchor, anchor + timedelta(days=2)
     if _can_edit_montage_schedule(user):
-        # Админ и координатор могут листать прошлые дни (не раньше даты старта графика).
+        # Админ может листать прошлые дни (не раньше даты старта графика).
         min_date = MONTAGE_SCHEDULE_START_DATE
         max_date = _date_after_months(anchor, 2)
     else:
@@ -628,10 +631,8 @@ def _montage_schedule_window(user: Optional[User] = None):
 
 
 def _montage_schedule_edit_window(user: Optional[User]):
-    """Администратор редактирует всё окно просмотра, координатор — сегодня и ещё два дня."""
-    min_date, initial_date, max_date = _montage_schedule_window(user)
-    if user and user.role == 'coordinator':
-        return initial_date, initial_date + timedelta(days=2)
+    """Администратор редактирует всё окно просмотра, координатор — тот же диапазон сегодня+2."""
+    min_date, _initial_date, max_date = _montage_schedule_window(user)
     return min_date, max_date
 
 
