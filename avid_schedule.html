@@ -382,8 +382,8 @@
             font-variant-numeric: tabular-nums;
         }
         .schedule-table .col-correspondent { width: 16%; }
-        .schedule-table .col-time { width: 15%; }
-        .schedule-table .col-title { width: 27%; }
+        .schedule-table .col-time { width: 20%; min-width: 176px; }
+        .schedule-table .col-title { width: 24%; }
         .schedule-table .col-air { width: 20%; }
         .schedule-table .col-story-editor { width: 12%; }
         .schedule-table .col-actions { width: 3%; }
@@ -418,20 +418,22 @@
 
         .time-pair {
             display: grid;
-            grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
-            gap: 8px;
+            grid-template-columns: minmax(4.8rem, 1fr) auto minmax(4.8rem, 1fr);
+            gap: 4px;
             align-items: center;
         }
         .time-pair span {
             color: var(--text-muted);
             font-weight: 500;
         }
-        .time-pair input {
+        .table-wrap .time-pair input {
+            min-width: 4.8rem;
+            padding: 0 4px 0 8px;
             font-variant-numeric: tabular-nums;
-            font-size: 1rem;
+            font-size: 16px;
             font-weight: 600;
-            letter-spacing: 0.04em;
-            text-align: center;
+            letter-spacing: 0;
+            text-align: left;
         }
         .correspondent-choice input {
             font-weight: 600;
@@ -664,7 +666,7 @@
             .board-head { flex-direction: column; }
             .note-input { max-width: none; }
             .break-edit { grid-template-columns: 1fr; }
-            table { min-width: 940px; }
+            .schedule-table { min-width: 1080px; }
             .filter-head { padding: 22px 18px 16px; }
             .filter-controls { grid-template-columns: 1fr 1fr; padding: 16px 18px; }
             .filter-controls .primary-btn { grid-column: 1 / -1; }
