@@ -685,13 +685,32 @@ def _normalize_montage_day_actual_air_dates(day: dict, schedule_date: date) -> d
     return day
 
 
+def _normalize_name_tokens(value: str) -> list[str]:
+    folded = (value or '').casefold().replace('ё', 'е')
+    return re.findall(r'[а-яa-z-]+', folded)
+
+
 def _schedule_name_matches(schedule_name: str, user_name: str) -> bool:
-    """Сопоставить фамилию из графика с ФИО профиля независимо от порядка слов."""
-    schedule_tokens = re.findall(r'[а-яёa-z-]+', (schedule_name or '').casefold())
-    user_tokens = set(re.findall(r'[а-яёa-z-]+', (user_name or '').casefold()))
+    """Сопоставить имя из графика с ФИО профиля, различая однофамильцев по инициалу."""
+    schedule_tokens = _normalize_name_tokens(schedule_name)
+    user_tokens = _normalize_name_tokens(user_name)
     if not schedule_tokens or not user_tokens:
         return False
-    return schedule_tokens[0] in user_tokens
+
+    user_token_set = set(user_tokens)
+    full_tokens = [token for token in schedule_tokens if len(token) > 1]
+    initials = [token for token in schedule_tokens if len(token) == 1]
+
+    if full_tokens and not all(token in user_token_set for token in full_tokens):
+        return False
+    if not full_tokens and not initials:
+        return False
+
+    leftover_names = [token for token in user_tokens if token not in full_tokens]
+    for initial in initials:
+        if not any(name.startswith(initial) for name in leftover_names):
+            return False
+    return True
 
 
 def _next_user_montage(user: User) -> Optional[dict]:
