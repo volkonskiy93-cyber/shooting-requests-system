@@ -667,6 +667,36 @@
             .note-input { max-width: none; }
             .break-edit { grid-template-columns: 1fr; }
             .schedule-table { min-width: 1080px; }
+            .table-wrap.is-view { overflow-x: visible; }
+            .schedule-table.is-view {
+                min-width: 0;
+                width: 100%;
+                table-layout: fixed;
+            }
+            .schedule-table.is-view col.col-air,
+            .schedule-table.is-view col.col-story-editor,
+            .schedule-table.is-view .view-air,
+            .schedule-table.is-view .view-editor {
+                display: none;
+            }
+            .schedule-table.is-view .col-correspondent { width: 30%; }
+            .schedule-table.is-view .col-time { width: 38%; min-width: 0; }
+            .schedule-table.is-view .col-title { width: 32%; }
+            .schedule-table.is-view th,
+            .schedule-table.is-view td {
+                padding: 8px 6px 8px 0;
+            }
+            .schedule-table.is-view .cell-text {
+                min-height: 0;
+                font-size: 0.88rem;
+                overflow-wrap: anywhere;
+            }
+            .schedule-table.is-view .view-time .cell-text {
+                overflow-wrap: normal;
+                white-space: nowrap;
+                font-variant-numeric: tabular-nums;
+                font-weight: 600;
+            }
             .filter-head { padding: 22px 18px 16px; }
             .filter-controls { grid-template-columns: 1fr 1fr; padding: 16px 18px; }
             .filter-controls .primary-btn { grid-column: 1 / -1; }
@@ -1507,11 +1537,11 @@
             }
             return `
                 <tr>
-                    <td><div class="cell-text">${row.isActual ? `<strong class="actual-label">${row.isNightActual ? 'НОЧНАЯ АКТУАЛКА' : 'АКТУАЛКА'}</strong>` : (row.correspondent ? esc(row.correspondent) : '<span class="muted">—</span>')}</div></td>
-                    <td><div class="cell-text">${esc(formatRange(row))}</div></td>
-                    <td><div class="cell-text">${row.title ? esc(row.title) : '<span class="muted">—</span>'}</div></td>
-                    <td><div class="cell-text">${row.airDate ? esc(formatShort(row.airDate)) : '<span class="muted">—</span>'}</div></td>
-                    <td><div class="cell-text">${row.storyEditor ? esc(row.storyEditor) : '<span class="muted">—</span>'}</div></td>
+                    <td class="view-name"><div class="cell-text">${row.isActual ? `<strong class="actual-label">${row.isNightActual ? 'НОЧНАЯ АКТУАЛКА' : 'АКТУАЛКА'}</strong>` : (row.correspondent ? esc(row.correspondent) : '<span class="muted">—</span>')}</div></td>
+                    <td class="view-time"><div class="cell-text">${esc(formatRange(row))}</div></td>
+                    <td class="view-title"><div class="cell-text">${row.title ? esc(row.title) : '<span class="muted">—</span>'}</div></td>
+                    <td class="view-air"><div class="cell-text">${row.airDate ? esc(formatShort(row.airDate)) : '<span class="muted">—</span>'}</div></td>
+                    <td class="view-editor"><div class="cell-text">${row.storyEditor ? esc(row.storyEditor) : '<span class="muted">—</span>'}</div></td>
                 </tr>
             `;
         }
@@ -1568,8 +1598,8 @@
                         </div>
                         ${headNote}
                     </div>
-                    <div class="table-wrap">
-                        <table class="schedule-table">
+                    <div class="table-wrap ${editing ? '' : 'is-view'}">
+                        <table class="schedule-table ${editing ? 'is-edit' : 'is-view'}">
                             <colgroup>
                                 <col class="col-correspondent">
                                 <col class="col-time">
@@ -1583,8 +1613,8 @@
                                     <th>Корреспондент</th>
                                     <th>Время</th>
                                     <th>Название сюжета</th>
-                                    <th>Дата эфира</th>
-                                    <th>Редактор</th>
+                                    <th class="view-air">Дата эфира</th>
+                                    <th class="view-editor">Редактор</th>
                                     ${editing ? '<th></th>' : ''}
                                 </tr>
                             </thead>
