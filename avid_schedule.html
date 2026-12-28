@@ -7,21 +7,21 @@
     <title>График монтажа AVID</title>
     <style>
         :root {
-            --bg-primary: #f5f2eb;
+            --bg-primary: #f6f3ec;
             --bg-secondary: #ffffff;
             --bg-muted: #efebe4;
-            --bg-elevated: rgba(255, 255, 255, 0.9);
+            --bg-elevated: #fffdf9;
             --accent-sunrise: #f0b35b;
             --accent-apricot: #f4c88a;
             --accent-dawn: #d98747;
-            --text-primary: #111111;
+            --text-primary: #1a1713;
             --text-secondary: #615c55;
             --text-muted: #928c83;
-            --border-soft: rgba(17, 17, 17, 0.07);
+            --border-soft: rgba(17, 17, 17, 0.08);
             --border-strong: rgba(17, 17, 17, 0.12);
-            --shadow-soft: 0 18px 48px rgba(17, 17, 17, 0.05);
-            --shadow-card: 0 28px 72px rgba(17, 17, 17, 0.07);
-            --radius-xl: 40px;
+            --shadow-soft: 0 10px 28px rgba(73, 51, 33, 0.05);
+            --shadow-card: 0 16px 40px rgba(73, 51, 33, 0.06);
+            --radius-xl: 32px;
             --content-width: 1480px;
             --break: #e7f6df;
             --break-text: #1f6b32;
@@ -36,9 +36,8 @@
             -webkit-font-smoothing: antialiased;
             line-height: 1.5;
             background:
-                radial-gradient(circle at 18% 4%, rgba(240, 179, 91, 0.16), rgba(240, 179, 91, 0) 20%),
-                radial-gradient(circle at 82% 8%, rgba(244, 200, 138, 0.16), rgba(244, 200, 138, 0) 22%),
-                linear-gradient(180deg, #fcfbf8 0%, var(--bg-primary) 52%, #ece7de 100%);
+                radial-gradient(ellipse 90% 42% at 50% -8%, rgba(240, 179, 91, 0.18), transparent 58%),
+                var(--bg-primary);
         }
 
         button, input, select { font: inherit; color: inherit; }
@@ -54,16 +53,15 @@
         .kicker {
             display: inline-flex;
             align-items: center;
-            min-height: 34px;
-            padding: 0 14px;
-            margin-bottom: 14px;
+            min-height: 30px;
+            padding: 0 12px;
+            margin-bottom: 12px;
             border-radius: 999px;
-            background: linear-gradient(135deg, rgba(240, 179, 91, 0.16), rgba(244, 200, 138, 0.08));
-            border: 1px solid rgba(217, 135, 71, 0.12);
+            background: rgba(240, 179, 91, 0.16);
             color: #8a5a2c;
             font-size: 0.72rem;
             font-weight: 700;
-            letter-spacing: 0.12em;
+            letter-spacing: 0.1em;
             text-transform: uppercase;
         }
 
@@ -73,36 +71,34 @@
             z-index: 20;
             display: flex;
             flex-wrap: wrap;
-            gap: 8px;
+            gap: 4px 6px;
             align-items: center;
-            padding: 10px 18px;
-            background: rgba(252, 251, 248, 0.92);
+            padding: 10px 20px;
+            background: rgba(250, 248, 244, 0.92);
             border-bottom: 1px solid var(--border-soft);
-            backdrop-filter: blur(16px);
         }
 
         .app-nav a {
             display: inline-flex;
             align-items: center;
-            min-height: 36px;
+            min-height: 34px;
             padding: 0 12px;
             border-radius: 999px;
             border: 1px solid transparent;
-            font-size: 0.88rem;
-            font-weight: 700;
+            font-size: 0.86rem;
+            font-weight: 650;
             color: var(--text-secondary);
             text-decoration: none;
         }
 
         .app-nav a:hover {
-            background: #fff;
-            border-color: var(--border-soft);
+            background: rgba(255, 255, 255, 0.88);
             color: var(--text-primary);
         }
 
         .app-nav a.is-active {
-            background: #1a1713;
-            color: #fff;
+            background: rgba(240, 179, 91, 0.22);
+            color: var(--text-primary);
         }
 
         .schedule-back {
@@ -133,9 +129,9 @@
         h1 {
             max-width: 920px;
             margin-bottom: 6px;
-            font-size: clamp(2rem, 3.4vw, 3.4rem);
-            line-height: 0.94;
-            letter-spacing: -0.06em;
+            font-size: clamp(1.8rem, 3vw, 2.6rem);
+            line-height: 1.05;
+            letter-spacing: -0.04em;
             font-weight: 700;
         }
 
@@ -355,9 +351,10 @@
             margin-bottom: 10px;
         }
         .board-head h2 {
-            font-size: clamp(1.25rem, 1.7vw, 1.65rem);
-            letter-spacing: -0.045em;
-            line-height: 1.15;
+            font-size: clamp(1.15rem, 1.5vw, 1.45rem);
+            font-weight: 650;
+            letter-spacing: -0.03em;
+            line-height: 1.2;
         }
         .board-head p { margin-top: 6px; color: var(--text-secondary); }
 
@@ -379,27 +376,44 @@
         .table-wrap { overflow-x: auto; }
 
         table { width: 100%; border-collapse: collapse; min-width: 1120px; }
+        .schedule-table {
+            font-family: "Segoe UI", "SF Pro Text", system-ui, sans-serif;
+            font-size: 0.95rem;
+            font-variant-numeric: tabular-nums;
+        }
         .schedule-table .col-correspondent { width: 16%; }
         .schedule-table .col-time { width: 15%; }
         .schedule-table .col-title { width: 27%; }
         .schedule-table .col-air { width: 20%; }
         .schedule-table .col-story-editor { width: 12%; }
         .schedule-table .col-actions { width: 3%; }
+        .schedule-table input,
+        .schedule-table select {
+            font-family: inherit;
+            font-size: 0.95rem;
+        }
         th {
-            padding: 0 8px 6px 0;
+            padding: 0 10px 8px 0;
             text-align: left;
             color: var(--text-muted);
-            font-size: 0.72rem;
-            font-weight: 700;
-            letter-spacing: 0.08em;
+            font-size: 0.68rem;
+            font-weight: 600;
+            letter-spacing: 0.06em;
             text-transform: uppercase;
         }
         td {
-            padding: 3px 8px 3px 0;
+            padding: 5px 10px 5px 0;
             border-top: 1px solid rgba(17, 17, 17, 0.06);
             vertical-align: middle;
         }
-        .cell-text { min-height: 36px; display: flex; align-items: center; font-size: 0.92rem; }
+        .cell-text {
+            min-height: 38px;
+            display: flex;
+            align-items: center;
+            font-size: 0.95rem;
+            font-weight: 500;
+            letter-spacing: -0.01em;
+        }
         .muted { color: var(--text-muted); }
 
         .time-pair {
@@ -408,13 +422,23 @@
             gap: 8px;
             align-items: center;
         }
-        .time-pair span { color: var(--text-muted); }
-
-        .correspondent-choice input,
-        .time-pair input,
-        input[data-bind="title"],
-        .schedule-table tbody tr:not(.is-break) td:nth-child(-n+3) .cell-text {
-            font-weight: 700;
+        .time-pair span {
+            color: var(--text-muted);
+            font-weight: 500;
+        }
+        .time-pair input {
+            font-variant-numeric: tabular-nums;
+            font-size: 1rem;
+            font-weight: 600;
+            letter-spacing: 0.04em;
+            text-align: center;
+        }
+        .correspondent-choice input {
+            font-weight: 600;
+        }
+        input[data-bind="title"] {
+            font-weight: 500;
+            letter-spacing: -0.01em;
         }
 
         .correspondent-choice {
@@ -464,8 +488,9 @@
             align-items: center;
             justify-content: center;
             color: var(--break-text);
-            font-weight: 700;
-            letter-spacing: -0.02em;
+            font-weight: 650;
+            font-size: 0.92rem;
+            letter-spacing: 0.02em;
         }
         .break-edit {
             display: grid;
@@ -654,14 +679,18 @@
             .container { max-width: none; padding: 0; }
             .print-room { break-after: page; padding-bottom: 12px; }
             .print-room:last-child { break-after: auto; }
-            .print-room h2 { font-size: 18px; margin-bottom: 4px; }
+            .print-room h2 { font-size: 17px; margin-bottom: 4px; font-weight: 650; }
             .print-room .print-note { margin-bottom: 8px; }
-            .print-room table { min-width: 0; }
-            .print-room th, .print-room td { border: 1px solid #bbb; padding: 6px 8px; font-size: 12px; }
+            .print-room table {
+                min-width: 0;
+                font-family: "Segoe UI", system-ui, sans-serif;
+                font-variant-numeric: tabular-nums;
+            }
+            .print-room th, .print-room td { border: 1px solid #bbb; padding: 7px 8px; font-size: 13px; }
             .print-room tr.is-break td {
                 background: #e7f6df !important;
                 text-align: center;
-                font-weight: 700;
+                font-weight: 650;
                 -webkit-print-color-adjust: exact;
                 print-color-adjust: exact;
             }
@@ -670,10 +699,11 @@
                 -webkit-print-color-adjust: exact;
                 print-color-adjust: exact;
             }
-            .print-room tbody tr:not(.is-break) td:nth-child(-n+3) {
-                font-weight: 700;
+            .print-room tbody tr:not(.is-break) td:nth-child(2) {
+                font-weight: 600;
+                letter-spacing: 0.03em;
             }
-            .print-editor { margin-top: 12px; text-align: center; font-weight: 700; font-size: 16px; }
+            .print-editor { margin-top: 12px; text-align: center; font-weight: 650; font-size: 15px; }
         }
     </style>
 </head>
@@ -944,6 +974,50 @@
             return value === '' || /^([01]\d|2[0-3]):[0-5]\d$/.test(value);
         }
 
+        function timeSeparatorIndex(value) {
+            return String(value || '').search(/[:.,\-]/);
+        }
+
+        function maskTimeInput(input) {
+            const previous = input.value;
+            const caret = input.selectionStart ?? previous.length;
+            const digitsBeforeCaret = previous.slice(0, caret).replace(/\D/g, '').length;
+            const separatorAt = timeSeparatorIndex(previous);
+            let hours = '';
+            let minutes = '';
+            if (separatorAt >= 0) {
+                hours = previous.slice(0, separatorAt).replace(/\D/g, '').slice(0, 2);
+                minutes = previous.slice(separatorAt + 1).replace(/\D/g, '').slice(0, 2);
+            } else {
+                const digits = previous.replace(/\D/g, '').slice(0, 4);
+                hours = digits.slice(0, 2);
+                minutes = digits.slice(2, 4);
+            }
+
+            let next = hours;
+            if (separatorAt >= 0 || minutes.length) {
+                next = `${hours}:${minutes}`;
+            }
+            input.value = next;
+
+            let nextCaret = next.length;
+            if (digitsBeforeCaret <= hours.length) {
+                nextCaret = digitsBeforeCaret;
+                if (next.charAt(nextCaret) === ':' && previous.charAt(caret) !== ':') {
+                    nextCaret += 1;
+                }
+            } else if (next.includes(':')) {
+                nextCaret = hours.length + 1 + Math.min(minutes.length, digitsBeforeCaret - hours.length);
+            }
+            nextCaret = Math.max(0, Math.min(nextCaret, next.length));
+            try {
+                input.setSelectionRange(nextCaret, nextCaret);
+            } catch (error) {
+                // ignore selection errors on hidden inputs
+            }
+            return next;
+        }
+
         function timeInvalid(row) {
             if (!clockOk(row.timeStart) || !clockOk(row.timeEnd)) return true;
             if (row.isNightActual) return row.timeStart !== '23:00' || row.timeEnd !== '05:00';
@@ -961,12 +1035,35 @@
         }
 
         function normalizeTime(value) {
-            const match = value.trim().match(/^(\d{1,2}):(\d{2})$/);
-            if (!match) return value.trim();
-            const hours = Number(match[1]);
-            const minutes = Number(match[2]);
-            if (hours > 23 || minutes > 59) return value.trim();
-            return `${String(hours).padStart(2, '0')}:${match[2]}`;
+            const text = String(value || '').trim();
+            if (!text) return '';
+            const separatorAt = timeSeparatorIndex(text);
+            let hours;
+            let minutes;
+            if (separatorAt >= 0) {
+                const hourRaw = text.slice(0, separatorAt).replace(/\D/g, '');
+                const minuteRaw = text.slice(separatorAt + 1).replace(/\D/g, '');
+                if (!hourRaw && !minuteRaw) return '';
+                hours = Number(hourRaw || '0');
+                minutes = minuteRaw ? Number(minuteRaw.slice(0, 2)) : 0;
+            } else {
+                const digits = text.replace(/\D/g, '');
+                if (!digits) return text;
+                if (digits.length <= 2) {
+                    hours = Number(digits);
+                    minutes = 0;
+                } else if (digits.length === 3) {
+                    hours = Number(digits.slice(0, 1));
+                    minutes = Number(digits.slice(1));
+                } else {
+                    hours = Number(digits.slice(0, 2));
+                    minutes = Number(digits.slice(2, 4));
+                }
+            }
+            if (Number.isNaN(hours) || Number.isNaN(minutes) || hours > 23 || minutes > 59) {
+                return text;
+            }
+            return `${String(hours).padStart(2, '0')}:${String(minutes).padStart(2, '0')}`;
         }
 
         function normalizeAir(value) {
@@ -1344,9 +1441,9 @@
                         <td colspan="5">
                             <div class="break-edit">
                                 <div class="time-pair">
-                                    <input data-bind="start" value="${esc(row.timeStart)}" inputmode="numeric" maxlength="5" placeholder="09:00" spellcheck="false" aria-label="Начало перерыва">
+                                    <input data-bind="start" value="${esc(row.timeStart)}" inputmode="decimal" maxlength="5" placeholder="09:00" spellcheck="false" aria-label="Начало перерыва">
                                     <span>–</span>
-                                    <input data-bind="end" value="${esc(row.timeEnd)}" inputmode="numeric" maxlength="5" placeholder="14:00" spellcheck="false" aria-label="Конец перерыва">
+                                    <input data-bind="end" value="${esc(row.timeEnd)}" inputmode="decimal" maxlength="5" placeholder="14:00" spellcheck="false" aria-label="Конец перерыва">
                                 </div>
                                 <select data-bind="label" aria-label="Вид перерыва">
                                     <option value="ОБЕД" ${row.label === 'ОБЕД' ? 'selected' : ''}>ОБЕД</option>
@@ -1373,9 +1470,9 @@
                     </td>
                     <td>
                         <div class="time-pair">
-                            <input data-bind="start" value="${esc(row.timeStart)}" inputmode="numeric" maxlength="5" placeholder="09:00" spellcheck="false" aria-label="Начало интервала" ${row.isNightActual ? 'disabled' : ''}>
+                            <input data-bind="start" value="${esc(row.timeStart)}" inputmode="decimal" maxlength="5" placeholder="09:00" spellcheck="false" aria-label="Начало интервала" ${row.isNightActual ? 'disabled' : ''}>
                             <span>–</span>
-                            <input data-bind="end" value="${esc(row.timeEnd)}" inputmode="numeric" maxlength="5" placeholder="10:00" spellcheck="false" aria-label="Конец интервала" ${row.isNightActual ? 'disabled' : ''}>
+                            <input data-bind="end" value="${esc(row.timeEnd)}" inputmode="decimal" maxlength="5" placeholder="10:00" spellcheck="false" aria-label="Конец интервала" ${row.isNightActual ? 'disabled' : ''}>
                         </div>
                         ${hint ? `<div class="invalid-hint">${esc(hint)}</div>` : ''}
                     </td>
@@ -1902,6 +1999,24 @@
             renderPrint();
         });
 
+        document.getElementById('stage').addEventListener('keydown', (event) => {
+            const bind = event.target.dataset && event.target.dataset.bind;
+            if (bind !== 'start' && bind !== 'end') return;
+            if (event.key !== '.' && event.key !== ',' && event.code !== 'NumpadDecimal') return;
+            if (event.target.value.includes(':')) return;
+            event.preventDefault();
+            const hours = event.target.value.replace(/\D/g, '').slice(0, 2);
+            if (!hours) return;
+            event.target.value = `${hours}:`;
+            const pos = event.target.value.length;
+            try {
+                event.target.setSelectionRange(pos, pos);
+            } catch (error) {
+                // ignore
+            }
+            event.target.dispatchEvent(new Event('input', { bubbles: true }));
+        });
+
         document.getElementById('stage').addEventListener('input', (event) => {
             if (!canEdit()) return;
             const bind = event.target.dataset.bind;
@@ -1934,8 +2049,11 @@
             if (bind === 'title') row.title = event.target.value;
             if (bind === 'story-editor') row.storyEditor = event.target.value;
             if (bind === 'air') row.airDate = event.target.value;
-            if (bind === 'start') row.timeStart = event.target.value;
-            if (bind === 'end') row.timeEnd = event.target.value;
+            if (bind === 'start' || bind === 'end') {
+                const masked = maskTimeInput(event.target);
+                if (bind === 'start') row.timeStart = masked;
+                else row.timeEnd = masked;
+            }
             if (bind === 'label') row.label = event.target.value;
             saveState();
             markSaved();
