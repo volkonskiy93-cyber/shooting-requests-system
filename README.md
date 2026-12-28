@@ -91,6 +91,23 @@ python app.py
 - `GET /api/applications/<id>/export/doc` - Экспорт в DOC
 - `GET /api/statistics` - Статистика
 
+## Российский хостинг (Timeweb) — отдельный шаг
+
+Railway из России иногда недоступен без VPN. Запасной вход — Timeweb App Platform, без своего сервера и без домена.
+
+1. Создайте приложение на Timeweb App Platform (для старта достаточно 1 CPU / 1 ГБ).
+2. Подключите GitHub-репозиторий и ветку `python-flask-clean`.
+3. Команда запуска: `gunicorn -w 2 -b 0.0.0.0:$PORT app:app`.
+4. Добавьте PostgreSQL и переменные:
+   - `DATABASE_URL` — внутренняя строка Postgres Timeweb
+   - `SECRET_KEY`
+   - `ADMIN_EMAIL` / `ADMIN_PASSWORD` / `ADMIN_FULL_NAME`
+   - `EMAIL_FROM`, `RESEND_API_KEY` и адреса получателей заявок
+   - `TRUST_PROXY=1`
+5. После запуска одобрите пользователей заново, если это новая база. Данные с Railway сами не переедут: нужен дамп Postgres или параллельная работа двух входов.
+
+Пока этот шаг не выполнен, основной сайт остаётся на Railway.
+
 ## Развертывание
 
 ### Локально:

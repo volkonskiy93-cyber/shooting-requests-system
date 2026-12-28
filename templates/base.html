@@ -10,24 +10,24 @@
     <title>{% block title %}Система заявок на видеосъемку{% endblock %}</title>
     <style>
         :root {
-            --bg-primary: #f5f2eb;
+            --bg-primary: #f6f3ec;
             --bg-secondary: #ffffff;
             --bg-muted: #efebe4;
-            --bg-elevated: rgba(255, 255, 255, 0.9);
+            --bg-elevated: #fffdf9;
             --accent-sunrise: #f0b35b;
             --accent-apricot: #f4c88a;
             --accent-dawn: #d98747;
-            --text-primary: #111111;
+            --text-primary: #1a1713;
             --text-secondary: #615c55;
             --text-muted: #928c83;
-            --border-soft: rgba(17, 17, 17, 0.07);
+            --border-soft: rgba(17, 17, 17, 0.08);
             --border-strong: rgba(17, 17, 17, 0.12);
-            --shadow-soft: 0 18px 48px rgba(17, 17, 17, 0.05);
-            --shadow-card: 0 28px 72px rgba(17, 17, 17, 0.07);
+            --shadow-soft: 0 10px 28px rgba(73, 51, 33, 0.05);
+            --shadow-card: 0 16px 40px rgba(73, 51, 33, 0.06);
             --radius-sm: 14px;
-            --radius-md: 22px;
-            --radius-lg: 32px;
-            --radius-xl: 40px;
+            --radius-md: 20px;
+            --radius-lg: 28px;
+            --radius-xl: 32px;
             --content-width: 1480px;
         }
 
@@ -46,30 +46,11 @@
             line-height: 1.5;
         }
 
-        body.public-site {
-            background:
-                radial-gradient(circle at 18% 4%, rgba(240, 179, 91, 0.16), rgba(240, 179, 91, 0) 20%),
-                radial-gradient(circle at 82% 8%, rgba(244, 200, 138, 0.16), rgba(244, 200, 138, 0) 22%),
-                radial-gradient(circle at top left, rgba(255, 255, 255, 0.98), rgba(255, 255, 255, 0) 30%),
-                radial-gradient(circle at top right, rgba(255, 255, 255, 0.72), rgba(255, 255, 255, 0) 28%),
-                linear-gradient(180deg, #fcfbf8 0%, var(--bg-primary) 52%, #ece7de 100%);
-        }
-
-        body.public-site::before {
-            content: "";
-            position: fixed;
-            inset: 0;
-            background:
-                radial-gradient(circle at 20% 0%, rgba(255, 255, 255, 0.72), rgba(255, 255, 255, 0) 42%),
-                linear-gradient(180deg, rgba(255, 255, 255, 0.18), rgba(255, 255, 255, 0));
-            pointer-events: none;
-            opacity: 1;
-            z-index: -1;
-        }
-
+        body.public-site,
         body.admin-site {
-            background: linear-gradient(135deg, #FFE5D9 0%, #FFD7BA 25%, #FFE5CC 50%, #FFF4E6 75%, #FFF8F0 100%);
-            background-attachment: fixed;
+            background:
+                radial-gradient(ellipse 90% 42% at 50% -8%, rgba(240, 179, 91, 0.18), transparent 58%),
+                var(--bg-primary);
         }
 
         a {
@@ -89,55 +70,41 @@
             border-color: rgba(17, 17, 17, 0.22) !important;
         }
 
-        @media (max-width: 768px) {
-            body.public-site {
-                background:
-                    radial-gradient(circle at top, rgba(255, 255, 255, 0.96), rgba(255, 255, 255, 0) 30%),
-                    linear-gradient(180deg, #fcfbf8 0%, #f4f1eb 100%);
-            }
-        }
-
         .app-nav {
             position: sticky;
             top: 0;
             z-index: 20;
             display: flex;
             flex-wrap: wrap;
-            gap: 8px;
+            gap: 4px 6px;
             align-items: center;
-            padding: 10px 18px;
-            background: rgba(252, 251, 248, 0.92);
+            padding: 10px 20px;
+            background: rgba(250, 248, 244, 0.92);
             border-bottom: 1px solid var(--border-soft);
-            backdrop-filter: blur(16px);
-        }
-
-        body.admin-site .app-nav {
-            background: rgba(255, 248, 240, 0.92);
         }
 
         .app-nav a,
         .app-nav .app-nav-current {
             display: inline-flex;
             align-items: center;
-            min-height: 36px;
+            min-height: 34px;
             padding: 0 12px;
             border-radius: 999px;
             border: 1px solid transparent;
-            font-size: 0.88rem;
-            font-weight: 700;
+            font-size: 0.86rem;
+            font-weight: 650;
             color: var(--text-secondary);
         }
 
         .app-nav a:hover {
-            background: #fff;
-            border-color: var(--border-soft);
+            background: rgba(255, 255, 255, 0.88);
             color: var(--text-primary);
         }
 
         .app-nav a.is-active,
         .app-nav .app-nav-current {
-            background: #1a1713;
-            color: #fff;
+            background: rgba(240, 179, 91, 0.22);
+            color: var(--text-primary);
         }
 
         .app-nav-spacer {

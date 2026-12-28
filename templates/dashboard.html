@@ -23,35 +23,34 @@
     background: var(--bg-elevated);
     border: 1px solid var(--border-soft);
     border-radius: var(--radius-xl);
-    box-shadow: var(--shadow-card);
+    box-shadow: var(--shadow-soft);
 }
 
 .dashboard-hero {
     position: relative;
-    padding: 38px 340px 38px 38px;
+    padding: 32px 320px 32px 32px;
 }
 
 .dashboard-kicker {
     display: inline-flex;
     align-items: center;
-    min-height: 34px;
-    padding: 0 14px;
-    margin-bottom: 16px;
+    min-height: 30px;
+    padding: 0 12px;
+    margin-bottom: 14px;
     border-radius: 999px;
-    background: linear-gradient(135deg, rgba(240, 179, 91, 0.16), rgba(244, 200, 138, 0.08));
-    border: 1px solid rgba(217, 135, 71, 0.12);
+    background: rgba(240, 179, 91, 0.16);
     color: #8a5a2c;
     font-size: 0.72rem;
     font-weight: 700;
-    letter-spacing: 0.12em;
+    letter-spacing: 0.1em;
     text-transform: uppercase;
 }
 
 .dashboard-hero h1 {
-    margin-bottom: 12px;
-    font-size: clamp(2.4rem, 4vw, 4.4rem);
-    line-height: 0.96;
-    letter-spacing: -0.06em;
+    margin-bottom: 10px;
+    font-size: clamp(2.1rem, 3.6vw, 3.4rem);
+    line-height: 1.02;
+    letter-spacing: -0.045em;
 }
 
 .dashboard-hero p {
@@ -63,13 +62,13 @@
 
 .dashboard-account {
     position: absolute;
-    top: 28px;
-    right: 28px;
-    width: 280px;
-    padding: 18px;
+    top: 24px;
+    right: 24px;
+    width: 260px;
+    padding: 16px;
     border: 1px solid var(--border-soft);
-    border-radius: 24px;
-    background: rgba(255, 255, 255, 0.84);
+    border-radius: var(--radius-md);
+    background: #fff;
 }
 
 .dashboard-account span,
@@ -97,11 +96,11 @@
 
 .dashboard-card {
     display: block;
-    padding: 28px;
-    border-radius: 30px;
+    padding: 24px;
+    border-radius: var(--radius-lg);
     background: #fff;
     border: 1px solid var(--border-soft);
-    transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
+    transition: box-shadow 0.2s ease, border-color 0.2s ease;
 }
 
 .dashboard-card-wide {
@@ -125,11 +124,10 @@
 }
 
 .dashboard-card-wide h2 {
-    font-size: clamp(2rem, 4vw, 3.4rem);
+    font-size: clamp(1.7rem, 3vw, 2.4rem);
 }
 
 .dashboard-card:hover {
-    transform: translateY(-2px);
     box-shadow: var(--shadow-soft);
     border-color: rgba(17, 17, 17, 0.14);
 }
@@ -145,9 +143,9 @@
 }
 
 .dashboard-card h2 {
-    margin-bottom: 10px;
-    font-size: 1.7rem;
-    letter-spacing: -0.05em;
+    margin-bottom: 8px;
+    font-size: 1.45rem;
+    letter-spacing: -0.04em;
 }
 
 .dashboard-card p {
@@ -170,9 +168,9 @@
 
 .day-montage {
     grid-column: 1 / -1;
-    min-height: 210px;
-    padding: 30px;
-    border-radius: 30px;
+    min-height: 180px;
+    padding: 28px;
+    border-radius: var(--radius-lg);
     background: #1b1814;
     color: #fff;
     display: grid;
@@ -193,9 +191,9 @@
 }
 
 .day-montage h2 {
-    margin-bottom: 10px;
-    font-size: clamp(2rem, 4vw, 3.2rem);
-    letter-spacing: -0.05em;
+    margin-bottom: 8px;
+    font-size: clamp(1.7rem, 3vw, 2.6rem);
+    letter-spacing: -0.04em;
 }
 
 .day-montage p {
@@ -233,8 +231,8 @@
 
 .day-recent {
     grid-column: 1 / -1;
-    padding: 28px;
-    border-radius: 30px;
+    padding: 24px;
+    border-radius: var(--radius-lg);
     background: #fff;
     border: 1px solid var(--border-soft);
 }
@@ -395,7 +393,7 @@
             <a href="/admin" class="dashboard-card dashboard-card-wide">
                 <span>Администрирование</span>
                 <h2>Пользователи и архивы</h2>
-                <p>Одобрить новые аккаунты, открыть архивы заявок и панель администрирования.</p>
+                <p>Одобрить регистрации, открыть архивы заявок, сбросить пароли и объединить дубли аккаунтов.</p>
             </a>
             {% endif %}
 

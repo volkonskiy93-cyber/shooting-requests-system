@@ -304,6 +304,13 @@ function renderUsers() {
         const isAdmin = user.role === 'admin';
         const me = window.CURRENT_ADMIN_USER_ID;
         const canDelete = !isAdmin && typeof me === 'number' && user.id !== me;
+        const applicationCount = Number(user.applicationCount || 0);
+        const sameNameUsers = currentUsers.filter((other) => (
+            other.id !== user.id
+            && other.role !== 'admin'
+            && normalizePersonName(other.fullName) === normalizePersonName(user.fullName)
+            && normalizePersonName(user.fullName)
+        ));
         const roleControl = isAdmin
             ? `<span class="user-role-badge">${roleLabel}</span>`
             : `
@@ -313,16 +320,36 @@ function renderUsers() {
                 </select>
                 <button class="btn" type="button" onclick="updateUserRole(${user.id})">Сохранить роль</button>
             `;
+        const mergeControl = (!isAdmin && sameNameUsers.length)
+            ? `<div class="user-merge">
+                    <select id="user-merge-${user.id}" aria-label="Объединить с аккаунтом">
+                        ${sameNameUsers.map((other) => (
+                            `<option value="${other.id}">${escapeHtml(other.email || other.fullName)} · заявок ${Number(other.applicationCount || 0)}</option>`
+                        )).join('')}
+                    </select>
+                    <button class="btn btn-secondary" type="button" onclick="mergeUser(${user.id})">Объединить</button>
+                </div>`
+            : '';
 
         return `
             <tr>
-                <td>${escapeHtml(user.fullName || 'Без имени')}</td>
+                <td>
+                    ${escapeHtml(user.fullName || 'Без имени')}
+                    <div class="table-meta">Заявок: ${applicationCount}</div>
+                </td>
                 <td>${escapeHtml(user.email || '—')}</td>
                 <td>${roleControl}</td>
                 <td><span class="user-access-badge ${accessStatus}">${accessLabel}</span></td>
                 <td class="table-meta">${createdAt}</td>
                 <td class="table-meta">${approvedAt}</td>
                 <td>
+                    <div class="user-actions">
+                    ${!isAdmin
+                        ? `<a class="btn btn-secondary" href="/archive?user_id=${user.id}">Архив</a>`
+                        : ''}
+                    ${!isAdmin
+                        ? `<button class="btn btn-secondary" type="button" onclick="resetUserPassword(${user.id})">Пароль</button>`
+                        : ''}
                     ${accessStatus !== 'approved'
                         ? `<button class="btn btn-approve" onclick="approveUser(${user.id})">Открыть доступ</button>`
                         : ''}
@@ -333,6 +360,8 @@ function renderUsers() {
                     ${canDelete
                         ? `<button class="btn btn-delete" type="button" onclick="deleteUser(${user.id})" title="Удалить учётную запись">Удалить</button>`
                         : ''}
+                    ${mergeControl}
+                    </div>
                 </td>
             </tr>
         `;
@@ -394,6 +423,50 @@ async function deleteUser(userId) {
     await postAdminAction(`/api/admin/users/${userId}/delete`);
 }
 
+function normalizePersonName(value) {
+    return String(value || '')
+        .trim()
+        .toLowerCase()
+        .replaceAll('ё', 'е')
+        .replace(/\s+/g, ' ');
+}
+
+async function resetUserPassword(userId) {
+    const password = window.prompt('Новый пароль (не менее 8 символов):');
+    if (password === null) return;
+    if (String(password).length < 8) {
+        alert('Пароль должен быть не менее 8 символов.');
+        return;
+    }
+    const updated = await postAdminAction(`/api/admin/users/${userId}/reset-password`, {
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ password }),
+    });
+    if (updated) {
+        alert('Пароль обновлён. Передайте его корреспонденту отдельно.');
+    }
+}
+
+async function mergeUser(sourceUserId) {
+    const select = document.getElementById(`user-merge-${sourceUserId}`);
+    const keepUserId = Number(select?.value);
+    if (!keepUserId) return;
+    const source = currentUsers.find((user) => user.id === sourceUserId);
+    const keep = currentUsers.find((user) => user.id === keepUserId);
+    if (
+        !confirm(
+            `Перенести заявки (${Number(source?.applicationCount || 0)}) и выработку с ${source?.email || sourceUserId} ` +
+                `на ${keep?.email || keepUserId} и удалить дубль?`,
+        )
+    ) {
+        return;
+    }
+    await postAdminAction(`/api/admin/users/${sourceUserId}/merge`, {
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ keepUserId }),
+    });
+}
+
 async function postAdminAction(url, options = {}) {
     try {
         const response = await window.fetchWithCsrfRetry(url, {
@@ -406,8 +479,10 @@ async function postAdminAction(url, options = {}) {
             throw new Error(data.error || data.message || 'Не удалось выполнить действие');
         }
         await refreshAdminData();
+        return true;
     } catch (error) {
         alert(`Ошибка: ${error.message}`);
+        return false;
     }
 }
 

@@ -62,11 +62,11 @@ body {
 
 .main-screen h1 {
     max-width: 900px;
-    margin-bottom: 18px;
-    font-size: clamp(3rem, 6.2vw, 6rem);
-    line-height: 0.9;
+    margin-bottom: 14px;
+    font-size: clamp(2.1rem, 4vw, 3.4rem);
+    line-height: 1.05;
     font-weight: 700;
-    letter-spacing: -0.07em;
+    letter-spacing: -0.04em;
     color: var(--text-primary);
 }
 
@@ -83,46 +83,44 @@ body {
     flex-direction: column;
     justify-content: space-between;
     gap: 18px;
-    min-height: 280px;
-    padding: 30px;
-    background: rgba(255, 255, 255, 0.88);
+    min-height: 240px;
+    padding: 26px;
+    background: #fff;
     border: 1px solid var(--border-soft);
-    border-radius: 36px;
-    box-shadow: var(--shadow-soft);
-    transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
+    border-radius: var(--radius-lg);
+    transition: box-shadow 0.2s ease, border-color 0.2s ease;
     cursor: pointer;
     position: relative;
 }
 
 .contractor-card:hover {
-    transform: translateY(-3px);
-    box-shadow: var(--shadow-card);
+    box-shadow: var(--shadow-soft);
     border-color: rgba(17, 17, 17, 0.14);
 }
 
 .contractor-card::after {
     content: "→";
     position: absolute;
-    top: 28px;
-    right: 28px;
-    width: 42px;
-    height: 42px;
+    top: 24px;
+    right: 24px;
+    width: 36px;
+    height: 36px;
     display: inline-flex;
     align-items: center;
     justify-content: center;
     border-radius: 999px;
-    background: linear-gradient(135deg, rgba(240, 179, 91, 0.14), rgba(244, 200, 138, 0.08));
+    background: rgba(240, 179, 91, 0.16);
     color: var(--text-primary);
     font-weight: 700;
 }
 
 .contractor-card h2 {
     max-width: 82%;
-    margin-bottom: 12px;
-    font-size: 1.9rem;
+    margin-bottom: 10px;
+    font-size: 1.45rem;
     font-weight: 700;
-    line-height: 1;
-    letter-spacing: -0.06em;
+    line-height: 1.15;
+    letter-spacing: -0.03em;
     color: var(--text-primary);
 }
 

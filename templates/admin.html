@@ -10,14 +10,14 @@
 }
 
 .header {
-    background: rgba(255, 255, 255, 0.9);
-    backdrop-filter: blur(30px);
-    padding: 28px 35px;
-    border-radius: 24px;
-    margin-bottom: 24px;
+    background: var(--bg-elevated);
+    padding: 24px 28px;
+    border-radius: var(--radius-lg);
+    margin-bottom: 20px;
     display: flex;
     justify-content: space-between;
     align-items: center;
+    border: 1px solid var(--border-soft);
 }
 
 .header-actions {
@@ -34,20 +34,19 @@
 }
 
 .stat-card {
-    background: rgba(255, 255, 255, 0.85);
-    backdrop-filter: blur(20px);
-    padding: 24px;
-    border-radius: 20px;
+    background: #fff;
+    padding: 22px;
+    border-radius: var(--radius-md);
     text-align: center;
-    border: 1px solid rgba(255, 255, 255, 0.4);
+    border: 1px solid var(--border-soft);
 }
 
 .filters {
-    background: rgba(255, 255, 255, 0.85);
-    backdrop-filter: blur(20px);
-    padding: 24px;
-    border-radius: 20px;
-    margin-bottom: 24px;
+    background: #fff;
+    padding: 22px;
+    border-radius: var(--radius-lg);
+    margin-bottom: 20px;
+    border: 1px solid var(--border-soft);
 }
 
 .filter-grid {
@@ -72,27 +71,27 @@
 }
 
 .applications-table {
-    background: rgba(255, 255, 255, 0.9);
-    backdrop-filter: blur(30px);
-    border-radius: 24px;
-    padding: 24px;
+    background: #fff;
+    border-radius: var(--radius-lg);
+    padding: 22px;
     overflow-x: auto;
+    border: 1px solid var(--border-soft);
 }
 
 .pending-users {
-    background: rgba(255, 255, 255, 0.9);
-    backdrop-filter: blur(30px);
-    border-radius: 24px;
-    padding: 24px;
-    margin-bottom: 24px;
+    background: #fff;
+    border-radius: var(--radius-lg);
+    padding: 22px;
+    margin-bottom: 20px;
+    border: 1px solid var(--border-soft);
 }
 
 .users-section {
-    background: rgba(255, 255, 255, 0.9);
-    backdrop-filter: blur(30px);
-    border-radius: 24px;
-    padding: 24px;
-    margin-bottom: 24px;
+    background: #fff;
+    border-radius: var(--radius-lg);
+    padding: 22px;
+    margin-bottom: 20px;
+    border: 1px solid var(--border-soft);
 }
 
 .users-section-header {
@@ -315,7 +314,7 @@ th {
         <div class="users-section-header">
             <div>
                 <h3>Все пользователи</h3>
-                <p class="empty-state">Просмотр аккаунтов, ограничение доступа и удаление пользователей (кроме администраторов).</p>
+                <p class="empty-state">Архив заявок, сброс пароля, объединение дублей и удаление пользователей (кроме администраторов).</p>
             </div>
             <div class="users-tools">
                 <input type="text" id="users-search-input" placeholder="Поиск по имени или почте">

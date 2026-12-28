@@ -728,6 +728,7 @@
                 <button type="button" class="icon-btn" id="next-day" aria-label="Следующий день">→</button>
             </div>
             <button type="button" class="text-btn" id="print-btn" hidden>Печать дня</button>
+            <button type="button" class="text-btn" id="excel-btn" hidden>Скачать Excel</button>
             <button type="button" class="text-btn" id="actual-filter-btn" hidden>Фильтр актуалок</button>
             <button type="button" class="text-btn" id="share-schedule-btn" hidden>Отправить график</button>
             <button type="button" class="text-btn" id="view-mode-btn" hidden>Режим просмотра</button>
@@ -1382,6 +1383,7 @@
                 !canEdit() && viewerRole === 'correspondent';
             document.getElementById('mode-note').hidden = canEdit();
             document.getElementById('print-btn').hidden = !canEditFromServer;
+            document.getElementById('excel-btn').hidden = !canEditFromServer;
             document.getElementById('actual-filter-btn').hidden = !canEditFromServer;
             document.getElementById('share-schedule-btn').hidden = !canEditFromServer;
             const viewModeButton = document.getElementById('view-mode-btn');
@@ -1922,6 +1924,10 @@
         });
         document.getElementById('print-btn').addEventListener('click', () => {
             if (canEditFromServer) window.print();
+        });
+        document.getElementById('excel-btn').addEventListener('click', () => {
+            if (!canEditFromServer || !currentDate) return;
+            window.location.href = `/api/montage-schedule/${encodeURIComponent(currentDate)}/export/excel`;
         });
         document.getElementById('share-schedule-btn').addEventListener('click', async (event) => {
             if (!canEditFromServer) return;

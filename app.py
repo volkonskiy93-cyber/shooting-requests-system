@@ -30,13 +30,14 @@ from urllib.parse import quote
 from dotenv import load_dotenv
 from models import db, User, Application, MontageScheduleDay, StoryOutputEntry
 from utils.excel_generator import create_excel_document
+from utils.montage_excel import create_montage_excel, montage_excel_filename
 from utils.word_generator import create_word_document
 from utils.email_sender import send_email_with_attachment
 import re
 import tempfile
 from flask import after_this_request
 from datetime import date, datetime
-from sqlalchemy import inspect, text, update
+from sqlalchemy import func, inspect, text, update
 from sqlalchemy.exc import IntegrityError
 import pyotp
 
@@ -589,6 +590,7 @@ COORDINATOR_ALLOWED_ENDPOINTS = {
     'montage_schedule',
     'get_montage_schedule',
     'save_montage_schedule_day',
+    'export_montage_schedule_excel',
     'robots_txt',
     'static',
 }
@@ -1275,11 +1277,27 @@ def admin():
 
 @app.route('/archive')
 def archive():
-    """Страница архива заявок для корреспондента"""
+    """Страница архива заявок для корреспондента; админ может открыть архив выбранного человека."""
     user = _get_active_user()
     if not user:
         return redirect(url_for('index'))
-    return render_template('archive.html')
+
+    owner = user
+    requested_user_id = request.args.get('user_id', type=int)
+    if requested_user_id and requested_user_id != user.id:
+        if not _is_admin(user):
+            return redirect(url_for('archive'))
+        owner = db.session.get(User, requested_user_id)
+        if owner is None:
+            return redirect(url_for('admin'))
+
+    return render_template(
+        'archive.html',
+        viewer_role=user.role,
+        archive_owner_id=owner.id,
+        archive_owner_name=owner.full_name or owner.email,
+        is_foreign_archive=owner.id != user.id,
+    )
 
 
 @app.route('/montage-schedule')
@@ -1457,6 +1475,51 @@ def save_montage_schedule_day(schedule_date):
     })
 
 
+@app.route('/api/montage-schedule/<schedule_date>/export/excel', methods=['GET'])
+@limiter.limit('40 per hour', key_func=_rate_limit_key_user)
+def export_montage_schedule_excel(schedule_date):
+    """Скачать график выбранного дня в Excel-формате образца avid 1–8."""
+    user = _get_active_user()
+    if not user:
+        return jsonify({'success': False, 'message': 'Требуется вход в систему.'}), 401
+
+    parsed_date = _parse_schedule_date(schedule_date)
+    if not parsed_date:
+        return jsonify({'success': False, 'message': 'Некорректная дата графика.'}), 400
+
+    min_date, _initial_date, max_date = _montage_schedule_window(user)
+    if parsed_date < min_date or parsed_date > max_date:
+        return jsonify({'success': False, 'message': 'Эта дата недоступна для выгрузки.'}), 403
+
+    row = MontageScheduleDay.query.filter_by(schedule_date=parsed_date).first()
+    if not row:
+        return jsonify({'success': False, 'message': 'На эту дату графика нет.'}), 404
+
+    day_payload = row.to_dict().get('day')
+    if not isinstance(day_payload, dict):
+        return jsonify({'success': False, 'message': 'Не удалось прочитать график на эту дату.'}), 500
+    day_payload = _normalize_montage_day_actual_air_dates(day_payload, parsed_date)
+
+    excel_file = create_montage_excel(parsed_date, day_payload)
+    filename = montage_excel_filename(parsed_date)
+
+    @after_this_request
+    def _cleanup_excel(resp):
+        try:
+            os.remove(excel_file)
+        except Exception:
+            pass
+        return resp
+
+    response = send_file(
+        excel_file,
+        mimetype='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        as_attachment=True,
+        download_name=filename,
+    )
+    return _set_download_headers(response, filename)
+
+
 def _story_entry_payload():
     payload = request.get_json(silent=True) or {}
     air_date = _parse_iso_date(str(payload.get('airDate') or ''))
@@ -1621,21 +1684,35 @@ def get_story_output_summary():
 
 @app.route('/api/my-applications', methods=['GET'])
 def get_my_applications():
-    """Получить заявки текущего пользователя за последние 2 месяца"""
+    """Получить заявки текущего пользователя за последние 2 месяца; админ может указать user_id."""
     user = _get_active_user()
     if not user:
-        return jsonify({'error': 'Unauthorized'}), 401
-    
-    # Фильтр: 2 месяца назад
+        return jsonify({
+            'success': False,
+            'message': 'Войдите в систему, чтобы увидеть архив заявок.',
+        }), 401
+
+    owner = user
+    requested_user_id = request.args.get('user_id', type=int)
+    if requested_user_id and requested_user_id != user.id:
+        if not _is_admin(user):
+            return jsonify({'success': False, 'message': 'Недостаточно прав.'}), 403
+        owner = db.session.get(User, requested_user_id)
+        if owner is None:
+            return jsonify({'success': False, 'message': 'Пользователь не найден.'}), 404
+
     two_months_ago = datetime.now() - timedelta(days=60)
-    
     applications = Application.query.filter(
-        Application.user_id == user.id,
+        Application.user_id == owner.id,
         Application.created_at >= two_months_ago
     ).order_by(Application.created_at.desc()).all()
-    
+
     return jsonify({
         'success': True,
+        'owner': {
+            'id': owner.id,
+            'name': owner.full_name or owner.email,
+        },
         'applications': [_application_form_payload(app) for app in applications]
     })
 
@@ -1922,9 +1999,19 @@ def get_all_users():
         return jsonify({'error': 'Forbidden'}), 403
 
     users = User.query.order_by(User.created_at.desc(), User.email.asc()).all()
+    application_counts = dict(
+        db.session.query(Application.user_id, func.count(Application.id))
+        .group_by(Application.user_id)
+        .all()
+    )
+    payload = []
+    for listed_user in users:
+        item = listed_user.to_dict()
+        item['applicationCount'] = int(application_counts.get(listed_user.id) or 0)
+        payload.append(item)
     return jsonify({
         'success': True,
-        'users': [listed_user.to_dict() for listed_user in users]
+        'users': payload
     })
 
 
@@ -2043,6 +2130,11 @@ def delete_user(user_id: int):
 
     for app_row in Application.query.filter_by(user_id=user.id).all():
         app_row.user_id = None
+    StoryOutputEntry.query.filter_by(user_id=user.id).delete(synchronize_session=False)
+    MontageScheduleDay.query.filter_by(updated_by_user_id=user.id).update(
+        {MontageScheduleDay.updated_by_user_id: None},
+        synchronize_session=False,
+    )
     db.session.delete(user)
     db.session.commit()
     _security_event(
@@ -2054,6 +2146,104 @@ def delete_user(user_id: int):
     )
 
     return jsonify({'success': True})
+
+
+@app.route('/api/admin/users/<int:user_id>/reset-password', methods=['POST'])
+@limiter.limit('15 per hour', key_func=_rate_limit_key_user)
+def reset_user_password(user_id: int):
+    """Задать новый пароль корреспонденту или координатору без перерегистрации."""
+    admin_user = _get_active_user()
+    if not admin_user:
+        return jsonify({'success': False, 'message': 'Требуется вход'}), 401
+    if not _is_admin(admin_user):
+        return jsonify({'success': False, 'message': 'Недостаточно прав'}), 403
+
+    user = db.session.get(User, user_id)
+    if user is None:
+        return jsonify({'success': False, 'message': 'Пользователь не найден'}), 404
+    if user.role == 'admin' and user.id != admin_user.id:
+        return jsonify({'success': False, 'message': 'Нельзя сбросить пароль другому администратору'}), 400
+
+    payload = request.get_json(silent=True) or {}
+    password = str(payload.get('password') or '')
+    if len(password) < MIN_PASSWORD_LENGTH:
+        return jsonify({
+            'success': False,
+            'message': f'Пароль должен быть не менее {MIN_PASSWORD_LENGTH} символов',
+        }), 400
+
+    user.password_hash = bcrypt.generate_password_hash(password).decode('utf-8')
+    db.session.commit()
+    _security_event(
+        'user_password_reset',
+        user_id=admin_user.id,
+        user_email=_mask_email(admin_user.email),
+        target_user_id=user.id,
+        target_user_email=_mask_email(user.email),
+    )
+    return jsonify({'success': True})
+
+
+@app.route('/api/admin/users/<int:user_id>/merge', methods=['POST'])
+@limiter.limit('15 per hour', key_func=_rate_limit_key_user)
+def merge_user_accounts(user_id: int):
+    """Перенести заявки и выработку дубля на основной аккаунт и удалить дубль."""
+    admin_user = _get_active_user()
+    if not admin_user:
+        return jsonify({'success': False, 'message': 'Требуется вход'}), 401
+    if not _is_admin(admin_user):
+        return jsonify({'success': False, 'message': 'Недостаточно прав'}), 403
+
+    source = db.session.get(User, user_id)
+    payload = request.get_json(silent=True) or {}
+    keep_user_id = payload.get('keepUserId')
+    try:
+        keep_user_id = int(keep_user_id)
+    except (TypeError, ValueError):
+        keep_user_id = 0
+    keep = db.session.get(User, keep_user_id)
+
+    if source is None or keep is None:
+        return jsonify({'success': False, 'message': 'Пользователь не найден'}), 404
+    if source.id == keep.id:
+        return jsonify({'success': False, 'message': 'Выберите другой аккаунт для объединения'}), 400
+    if source.role == 'admin' or keep.role == 'admin':
+        return jsonify({'success': False, 'message': 'Нельзя объединять учётные записи администратора'}), 400
+    if source.id == admin_user.id or keep.id == admin_user.id:
+        return jsonify({'success': False, 'message': 'Нельзя объединить текущий аккаунт администратора'}), 400
+
+    moved_applications = Application.query.filter_by(user_id=source.id).update(
+        {Application.user_id: keep.id},
+        synchronize_session=False,
+    )
+    moved_stories = StoryOutputEntry.query.filter_by(user_id=source.id).update(
+        {StoryOutputEntry.user_id: keep.id},
+        synchronize_session=False,
+    )
+    MontageScheduleDay.query.filter_by(updated_by_user_id=source.id).update(
+        {MontageScheduleDay.updated_by_user_id: keep.id},
+        synchronize_session=False,
+    )
+    source_email = source.email
+    db.session.delete(source)
+    db.session.commit()
+    _security_event(
+        'user_merged',
+        user_id=admin_user.id,
+        user_email=_mask_email(admin_user.email),
+        target_user_id=source.id,
+        target_user_email=_mask_email(source_email),
+        keep_user_id=keep.id,
+        keep_user_email=_mask_email(keep.email),
+        moved_applications=int(moved_applications or 0),
+        moved_stories=int(moved_stories or 0),
+    )
+    return jsonify({
+        'success': True,
+        'movedApplications': int(moved_applications or 0),
+        'movedStories': int(moved_stories or 0),
+        'keepUser': keep.to_dict(),
+    })
 
 
 @app.route('/api/applications/<int:app_id>/export/doc', methods=['GET'])
