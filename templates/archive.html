@@ -43,6 +43,52 @@
     box-shadow: var(--shadow-card);
 }
 
+.archive-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    align-items: center;
+    margin-bottom: 18px;
+}
+
+.archive-toolbar input,
+.archive-toolbar select {
+    min-height: 46px;
+    padding: 0 14px;
+    border-radius: 16px;
+    border: 1px solid var(--border-strong);
+    background: #fff;
+    font: inherit;
+    color: inherit;
+}
+
+.archive-toolbar input {
+    flex: 1 1 240px;
+}
+
+.archive-toolbar select {
+    min-width: 180px;
+}
+
+.archive-new {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 46px;
+    padding: 0 18px;
+    border-radius: 16px;
+    background: #1a1713;
+    color: #fff;
+    font-weight: 700;
+}
+
+.archive-count {
+    margin-left: auto;
+    color: var(--text-muted);
+    font-size: 0.88rem;
+    font-weight: 600;
+}
+
 .app-list {
     display: grid;
     gap: 14px;
@@ -135,24 +181,15 @@
     color: #7c6548;
 }
 
-.status-badge {
-    display: inline-flex;
-    align-items: center;
-    min-height: 32px;
-    margin-left: 8px;
-    padding: 0 12px;
-    border-radius: 999px;
-    background: rgba(17, 17, 17, 0.03);
-    border: 1px solid rgba(17, 17, 17, 0.05);
-    color: var(--text-secondary);
-    font-size: 0.74rem;
-    font-weight: 600;
-}
-
 .no-apps {
     text-align: center;
     padding: 50px;
     color: var(--text-secondary);
+}
+
+.no-apps a {
+    font-weight: 700;
+    text-decoration: underline;
 }
 
 .back-link {
@@ -204,27 +241,61 @@
         flex-direction: column;
     }
 
-    .status-badge {
+    .archive-toolbar {
+        flex-direction: column;
+        align-items: stretch;
+    }
+
+    .archive-toolbar input,
+    .archive-toolbar select,
+    .archive-new {
+        width: 100%;
+    }
+
+    .archive-count {
         margin-left: 0;
-        margin-top: 8px;
     }
 }
 {% endblock %}
 
+{% set is_foreign_archive = is_foreign_archive|default(false) %}
+{% set archive_owner_id = archive_owner_id|default(0) %}
+{% set archive_owner_name = archive_owner_name|default('') %}
 {% block content %}
 <div class="container">
     <div class="header">
-        <a href="/forms" class="back-link">← Вернуться к формам</a>
+        {% if is_foreign_archive %}
+        <a href="/admin" class="back-link">← К пользователям</a>
+        {% endif %}
         <div class="header-copy">
-            <h1>Архив моих заявок</h1>
-            <p>Все отправленные заявки за последние два месяца в одном списке.</p>
+            <h1>{{ 'Архив заявок: ' ~ archive_owner_name if is_foreign_archive else 'Архив моих заявок' }}</h1>
+            <p>
+                {% if is_foreign_archive %}
+                Заявки этого корреспондента за последние два месяца.
+                {% else %}
+                Все отправленные заявки за последние два месяца в одном списке.
+                {% endif %}
+            </p>
         </div>
         <div class="archive-period">Хранение: 2 месяца</div>
     </div>
 
     <div class="archive-card">
+        <div class="archive-toolbar">
+            <input id="archive-search" type="search" placeholder="Поиск по названию сюжета" autocomplete="off">
+            <select id="archive-contractor" aria-label="Тип заявки">
+                <option value="">Все типы</option>
+                <option value="figaro">ТМК</option>
+                <option value="ttk">ТТК</option>
+                <option value="producer">Продюсерам</option>
+                <option value="regions">В регионы</option>
+            </select>
+            {% if not is_foreign_archive %}
+            <a class="archive-new" href="/forms">Новая заявка</a>
+            {% endif %}
+            <span class="archive-count" id="archive-count"></span>
+        </div>
         <div id="applications-container" class="app-list">
-            <!-- Загрузка... -->
             <div class="no-apps">Загрузка ваших заявок...</div>
         </div>
     </div>
@@ -234,6 +305,15 @@
 {% block scripts %}
 <script>
 document.addEventListener('DOMContentLoaded', async () => {
+    const archiveOwnerId = {{ archive_owner_id|tojson }};
+    const isForeignArchive = {{ is_foreign_archive|tojson }};
+    const contractorNames = {
+        figaro: 'ТМК',
+        ttk: 'ТТК',
+        producer: 'Продюсерам',
+        regions: 'В регионы',
+    };
+
     function escapeHtml(value) {
         return String(value || '')
             .replaceAll('&', '&amp;')
@@ -243,89 +323,121 @@ document.addEventListener('DOMContentLoaded', async () => {
             .replaceAll("'", '&#39;');
     }
 
-    try {
-        const response = await fetch('/api/my-applications');
-        const data = await response.json();
-        
-        const container = document.getElementById('applications-container');
-        
-        if (data.success && data.applications.length > 0) {
-            container.innerHTML = '';
-            
-            data.applications.forEach(app => {
-                const item = document.createElement('div');
-                item.className = 'app-item';
-                
-                const contractorNames = {
-                    'figaro': 'ТМК',
-                    'ttk': 'ТТК',
-                    'producer': 'Продюсерам',
-                    'regions': 'В регионы',
-                };
-                
-                const statusNames = {
-                    'new': 'Новая',
-                    'in_progress': 'В обработке',
-                    'approved': 'Одобрена',
-                    'rejected': 'Отклонена'
-                };
-                const safeContractorKey = contractorNames[app.contractor] ? app.contractor : 'unknown';
-                const contractorLabel = contractorNames[app.contractor] || 'Неизвестно';
-                const statusLabel = statusNames[app.status] || 'Неизвестно';
-                
-                const date = new Date(app.createdAt).toLocaleDateString('ru-RU', {
-                    day: '2-digit',
-                    month: '2-digit',
-                    year: 'numeric',
-                    hour: '2-digit',
-                    minute: '2-digit'
-                });
-                
-                const shootDate = (() => {
-                    if (!app.shootingDate) return 'не указана';
-                    const formatPart = (value, includeYear = true) => {
-                        const [year, month, day] = String(value).slice(0, 10).split('-');
-                        return includeYear ? `${day}.${month}.${year}` : `${day}.${month}`;
-                    };
-                    if (app.shootingEndDate) {
-                        const endYear = String(app.shootingEndDate).slice(2, 4);
-                        return `${formatPart(app.shootingDate, false)}-${formatPart(app.shootingEndDate, false)}.${endYear}`;
-                    }
-                    return formatPart(app.shootingDate);
-                })();
-                
-                let actionButtons = '';
-                if (app.contractor === 'producer' || app.contractor === 'regions') {
-                    actionButtons = `<a href="/api/applications/${app.id}/export/doc" class="btn-download btn-doc">DOC</a>`;
-                } else {
-                    actionButtons = `
-                        <a href="/api/applications/${app.id}/export/excel" class="btn-download btn-excel">Excel</a>
-                        <a href="/api/applications/${app.id}/export/doc" class="btn-download btn-doc">DOC</a>
-                    `;
-                }
-                
-                item.innerHTML = `
-                    <div class="app-info">
-                        <span class="badge badge-${safeContractorKey}">${escapeHtml(contractorLabel)}</span>
-                        <span class="status-badge">Статус: ${escapeHtml(statusLabel)}</span>
-                        <h3>${escapeHtml(app.storyTitle || 'Без названия')}</h3>
-                        <div class="app-meta">
-                            Отправлена: ${escapeHtml(date)} | Съемка: ${escapeHtml(shootDate)}
-                        </div>
-                    </div>
-                    <div class="app-actions">
-                        ${actionButtons}
-                    </div>
-                `;
-                
-                container.appendChild(item);
-            });
-        } else {
-            container.innerHTML = '<div class="no-apps">У вас пока нет отправленных заявок за последние 2 месяца.</div>';
+    const container = document.getElementById('applications-container');
+    const searchInput = document.getElementById('archive-search');
+    const contractorSelect = document.getElementById('archive-contractor');
+    const countLabel = document.getElementById('archive-count');
+    let allApplications = [];
+
+    function formatCreatedAt(value) {
+        return value
+            ? new Date(value).toLocaleDateString('ru-RU', {
+                day: '2-digit',
+                month: '2-digit',
+                year: 'numeric',
+                hour: '2-digit',
+                minute: '2-digit',
+            })
+            : 'не указана';
+    }
+
+    function formatShootDate(app) {
+        if (!app.shootingDate) return 'не указана';
+        const formatPart = (value, includeYear = true) => {
+            const [year, month, day] = String(value).slice(0, 10).split('-');
+            return includeYear ? `${day}.${month}.${year}` : `${day}.${month}`;
+        };
+        if (app.shootingEndDate) {
+            const endYear = String(app.shootingEndDate).slice(2, 4);
+            return `${formatPart(app.shootingDate, false)}-${formatPart(app.shootingEndDate, false)}.${endYear}`;
         }
+        return formatPart(app.shootingDate);
+    }
+
+    function renderApplications() {
+        const query = (searchInput.value || '').trim().toLowerCase();
+        const contractor = contractorSelect.value;
+        const filtered = allApplications.filter((app) => {
+            const title = String(app.storyTitle || '').toLowerCase();
+            const matchesQuery = !query || title.includes(query);
+            const matchesContractor = !contractor || app.contractor === contractor;
+            return matchesQuery && matchesContractor;
+        });
+
+        if (!allApplications.length) {
+            countLabel.textContent = '';
+            container.innerHTML = isForeignArchive
+                ? '<div class="no-apps">У этого корреспондента нет заявок за последние 2 месяца.</div>'
+                : '<div class="no-apps">У вас пока нет отправленных заявок за последние 2 месяца. <a href="/forms">Отправить заявку</a></div>';
+            return;
+        }
+
+        countLabel.textContent = filtered.length === allApplications.length
+            ? `${allApplications.length}`
+            : `${filtered.length} из ${allApplications.length}`;
+
+        if (!filtered.length) {
+            container.innerHTML = '<div class="no-apps">По этому запросу заявок не найдено.</div>';
+            return;
+        }
+
+        container.replaceChildren();
+        filtered.forEach((app) => {
+            const item = document.createElement('div');
+            item.className = 'app-item';
+            const safeContractorKey = contractorNames[app.contractor] ? app.contractor : 'unknown';
+            const contractorLabel = contractorNames[app.contractor] || 'Неизвестно';
+            const actionButtons = (app.contractor === 'producer' || app.contractor === 'regions')
+                ? `<a href="/api/applications/${app.id}/export/doc" class="btn-download btn-doc">DOC</a>`
+                : `
+                    <a href="/api/applications/${app.id}/export/excel" class="btn-download btn-excel">Excel</a>
+                    <a href="/api/applications/${app.id}/export/doc" class="btn-download btn-doc">DOC</a>
+                `;
+
+            item.innerHTML = `
+                <div class="app-info">
+                    <span class="badge badge-${safeContractorKey}">${escapeHtml(contractorLabel)}</span>
+                    <h3>${escapeHtml(app.storyTitle || 'Без названия')}</h3>
+                    <div class="app-meta">
+                        Отправлена: ${escapeHtml(formatCreatedAt(app.createdAt))} | Съемка: ${escapeHtml(formatShootDate(app))}
+                    </div>
+                </div>
+                <div class="app-actions">
+                    ${actionButtons}
+                </div>
+            `;
+            container.appendChild(item);
+        });
+    }
+
+    searchInput.addEventListener('input', renderApplications);
+    contractorSelect.addEventListener('change', renderApplications);
+
+    try {
+        const query = isForeignArchive ? `?user_id=${encodeURIComponent(archiveOwnerId)}` : '';
+        const response = await fetch(`/api/my-applications${query}`, {
+            credentials: 'same-origin',
+            cache: 'no-store',
+        });
+        const data = await response.json().catch(() => ({}));
+
+        if (response.status === 401) {
+            countLabel.textContent = '';
+            container.innerHTML = '<div class="no-apps">Сессия истекла. <a href="/">Войдите снова</a>, чтобы увидеть архив заявок.</div>';
+            return;
+        }
+        if (!response.ok || !data.success) {
+            countLabel.textContent = '';
+            container.innerHTML = `<div class="no-apps">${escapeHtml(data.message || 'Не удалось загрузить архив заявок.')}</div>`;
+            return;
+        }
+
+        allApplications = data.applications || [];
+        renderApplications();
     } catch (error) {
         console.error('Ошибка загрузки архива:', error);
-        document.getElementById('applications-container').innerHTML = '<div class="no-apps">Ошибка при загрузке данных.</div>';
+        countLabel.textContent = '';
+        container.innerHTML = '<div class="no-apps">Не удалось загрузить архив. Обновите страницу или войдите снова.</div>';
     }
 });
 </script>

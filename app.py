@@ -351,9 +351,17 @@ def _csrf_token_from_request() -> str:
 
 @app.context_processor
 def inject_security_context():
+    user = None
+    if has_request_context() and session.get('user_id'):
+        candidate = _get_current_user()
+        if candidate and candidate.approval_status == APPROVAL_APPROVED:
+            user = candidate
     return {
         'csrf_token': _ensure_csrf_token(),
         'block_search_indexing': BLOCK_SEARCH_INDEXING,
+        'nav_user': user,
+        'nav_role': (user.role if user else None),
+        'nav_name': ((user.full_name or user.email) if user else None),
     }
 
 

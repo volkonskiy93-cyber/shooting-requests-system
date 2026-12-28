@@ -6,10 +6,10 @@
 .container {
     max-width: var(--content-width);
     margin: 0 auto;
-    min-height: 100vh;
+    min-height: calc(100vh - 56px);
     padding: 20px;
     display: flex;
-    align-items: center;
+    align-items: flex-start;
 }
 
 .dashboard-shell {
@@ -231,7 +231,6 @@
     letter-spacing: -0.06em;
 }
 
-.day-actions,
 .day-recent {
     grid-column: 1 / -1;
     padding: 28px;
@@ -240,15 +239,23 @@
     border: 1px solid var(--border-soft);
 }
 
-.day-actions-grid {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 10px;
+.day-recent-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+    margin-bottom: 8px;
+}
+
+.day-recent-head .day-section-label {
+    margin-bottom: 0;
 }
 
 .day-action {
-    border: 1px solid var(--border-strong);
-    background: rgba(17, 17, 17, 0.03);
+    border: 1px solid #1b1814;
+    background: #1b1814;
+    color: #fff;
 }
 
 .day-recent-list {
@@ -259,6 +266,7 @@
 .day-recent-item {
     padding: 14px 0;
     border-top: 1px solid var(--border-soft);
+    color: inherit;
 }
 
 .day-recent-item:first-child {
@@ -274,6 +282,18 @@
     margin-top: 4px;
     color: var(--text-muted);
     font-size: 0.84rem;
+}
+
+@media (max-width: 1100px) {
+    .dashboard-hero {
+        padding: 28px 24px;
+    }
+
+    .dashboard-account {
+        position: static;
+        width: min(280px, 100%);
+        margin-top: 18px;
+    }
 }
 
 @media (max-width: 768px) {
@@ -306,12 +326,9 @@
         padding: 24px 20px;
     }
 
-    .day-montage-link {
+    .day-montage-link,
+    .day-action {
         width: 100%;
-    }
-
-    .day-actions-grid {
-        grid-template-columns: 1fr;
     }
 
 }
@@ -357,24 +374,18 @@
                 <p id="day-period-label">Загружаем период…</p>
             </a>
 
-            <a href="/forms" class="dashboard-card day-stat">
+            <a href="/archive" class="dashboard-card day-stat">
                 <span>Последние 60 дней</span>
                 <strong id="day-application-count">—</strong>
                 <h2>Мои заявки</h2>
-                <p>Отправленные заявки и быстрый переход к созданию новой.</p>
+                <p>Открыть архив отправленных заявок за последние два месяца.</p>
             </a>
 
-            <section class="day-actions">
-                <div class="day-section-label">Быстрые действия</div>
-                <div class="day-actions-grid">
-                    <a class="day-action" href="/forms">Отправить заявку</a>
-                    <a class="day-action" href="/story-output">Добавить сюжет</a>
-                    <a class="day-action" href="/montage-schedule">Посмотреть график</a>
-                </div>
-            </section>
-
             <section class="day-recent">
-                <div class="day-section-label">Последние заявки</div>
+                <div class="day-recent-head">
+                    <div class="day-section-label">Последние заявки</div>
+                    <a class="day-action" href="/forms">Отправить заявку</a>
+                </div>
                 <div class="day-recent-list" id="day-recent-list">
                     <div class="day-recent-item">Загружаем заявки…</div>
                 </div>
@@ -382,9 +393,9 @@
             {% else %}
             {% if user_role == 'admin' %}
             <a href="/admin" class="dashboard-card dashboard-card-wide">
-                <span>Доступ к системе</span>
-                <h2>Регистрация пользователей</h2>
-                <p>Одобрить новые аккаунты и открыть панель администрирования.</p>
+                <span>Администрирование</span>
+                <h2>Пользователи и архивы</h2>
+                <p>Одобрить новые аккаунты, открыть архивы заявок и панель администрирования.</p>
             </a>
             {% endif %}
 
@@ -444,8 +455,9 @@ function renderRecentApplications(applications) {
     }
 
     applications.forEach((application) => {
-        const item = document.createElement('div');
+        const item = document.createElement('a');
         item.className = 'day-recent-item';
+        item.href = '/archive';
         const title = document.createElement('strong');
         title.textContent = application.title;
         const details = document.createElement('span');

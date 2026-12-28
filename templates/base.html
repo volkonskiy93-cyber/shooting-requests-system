@@ -96,12 +96,104 @@
                     linear-gradient(180deg, #fcfbf8 0%, #f4f1eb 100%);
             }
         }
+
+        .app-nav {
+            position: sticky;
+            top: 0;
+            z-index: 20;
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            align-items: center;
+            padding: 10px 18px;
+            background: rgba(252, 251, 248, 0.92);
+            border-bottom: 1px solid var(--border-soft);
+            backdrop-filter: blur(16px);
+        }
+
+        body.admin-site .app-nav {
+            background: rgba(255, 248, 240, 0.92);
+        }
+
+        .app-nav a,
+        .app-nav .app-nav-current {
+            display: inline-flex;
+            align-items: center;
+            min-height: 36px;
+            padding: 0 12px;
+            border-radius: 999px;
+            border: 1px solid transparent;
+            font-size: 0.88rem;
+            font-weight: 700;
+            color: var(--text-secondary);
+        }
+
+        .app-nav a:hover {
+            background: #fff;
+            border-color: var(--border-soft);
+            color: var(--text-primary);
+        }
+
+        .app-nav a.is-active,
+        .app-nav .app-nav-current {
+            background: #1a1713;
+            color: #fff;
+        }
+
+        .app-nav-spacer {
+            flex: 1 1 12px;
+        }
+
+        .app-nav-user {
+            color: var(--text-muted);
+            font-size: 0.8rem;
+            font-weight: 600;
+        }
+
+        @media (max-width: 768px) {
+            .app-nav {
+                padding: 8px 12px;
+                gap: 6px;
+            }
+
+            .app-nav-user {
+                width: 100%;
+                order: -1;
+            }
+        }
+
+        @media print {
+            .app-nav {
+                display: none !important;
+            }
+        }
         
         {% block styles %}{% endblock %}
     </style>
     {% block head %}{% endblock %}
 </head>
 <body class="{% if request.endpoint == 'admin' %}admin-site{% else %}public-site{% endif %}">
+    {% if nav_user and request.endpoint not in ('index', 'login') %}
+    <nav class="app-nav" aria-label="Разделы системы">
+        <a href="/dashboard" class="{{ 'is-active' if request.endpoint == 'dashboard' else '' }}">
+            {{ 'Мой день' if nav_role == 'correspondent' else 'Панель' }}
+        </a>
+        {% if nav_role == 'correspondent' %}
+        <a href="/forms" class="{{ 'is-active' if request.endpoint == 'forms' else '' }}">Заявка</a>
+        <a href="/archive" class="{{ 'is-active' if request.endpoint == 'archive' else '' }}">Архив</a>
+        <a href="/story-output" class="{{ 'is-active' if request.endpoint == 'story_output' else '' }}">Выработка</a>
+        {% elif nav_role == 'admin' %}
+        <a href="/admin" class="{{ 'is-active' if request.endpoint == 'admin' else '' }}">Админка</a>
+        <a href="/forms" class="{{ 'is-active' if request.endpoint == 'forms' else '' }}">Заявки</a>
+        <a href="/story-output/overview" class="{{ 'is-active' if request.endpoint == 'story_output_overview' else '' }}">Выработка</a>
+        {% endif %}
+        <a href="/montage-schedule" class="{{ 'is-active' if request.endpoint == 'montage_schedule' else '' }}">График</a>
+        <span class="app-nav-spacer"></span>
+        {% if nav_name %}
+        <span class="app-nav-user">{{ nav_name }}</span>
+        {% endif %}
+    </nav>
+    {% endif %}
     {% block content %}{% endblock %}
     <script>
         window.setCsrfToken = function (token) {

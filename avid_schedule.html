@@ -67,6 +67,44 @@
             text-transform: uppercase;
         }
 
+        .app-nav {
+            position: sticky;
+            top: 0;
+            z-index: 20;
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            align-items: center;
+            padding: 10px 18px;
+            background: rgba(252, 251, 248, 0.92);
+            border-bottom: 1px solid var(--border-soft);
+            backdrop-filter: blur(16px);
+        }
+
+        .app-nav a {
+            display: inline-flex;
+            align-items: center;
+            min-height: 36px;
+            padding: 0 12px;
+            border-radius: 999px;
+            border: 1px solid transparent;
+            font-size: 0.88rem;
+            font-weight: 700;
+            color: var(--text-secondary);
+            text-decoration: none;
+        }
+
+        .app-nav a:hover {
+            background: #fff;
+            border-color: var(--border-soft);
+            color: var(--text-primary);
+        }
+
+        .app-nav a.is-active {
+            background: #1a1713;
+            color: #fff;
+        }
+
         .schedule-back {
             display: inline-flex;
             align-items: center;
@@ -606,6 +644,7 @@
             .filter-controls { grid-template-columns: 1fr 1fr; padding: 16px 18px; }
             .filter-controls .primary-btn { grid-column: 1 / -1; }
             .filter-results { padding: 0 18px 20px; }
+            .app-nav { padding: 8px 12px; gap: 6px; }
         }
 
         @media print {
@@ -639,8 +678,9 @@
     </style>
 </head>
 <body>
+    <nav class="app-nav screen-only" id="app-nav" hidden aria-label="Разделы системы"></nav>
     <div class="container">
-        <a class="schedule-back screen-only" href="/dashboard">← Назад</a>
+        <a class="schedule-back screen-only" id="schedule-back" href="/dashboard">← Назад</a>
         <header class="screen-only">
             <div class="kicker">График монтажа</div>
             <h1>Аппаратные AVID</h1>
@@ -1175,7 +1215,54 @@
             fillNameList('montage-editors-list', state.editors);
         }
 
+        function renderAppNav() {
+            const nav = document.getElementById('app-nav');
+            const back = document.getElementById('schedule-back');
+            if (!nav) return;
+
+            if (viewerRole === 'anonymous') {
+                nav.hidden = true;
+                nav.replaceChildren();
+                if (back) back.hidden = false;
+                return;
+            }
+
+            nav.hidden = false;
+            if (back) back.hidden = true;
+
+            const links = viewerRole === 'correspondent'
+                ? [
+                    ['/dashboard', 'Мой день'],
+                    ['/forms', 'Заявка'],
+                    ['/archive', 'Архив'],
+                    ['/story-output', 'Выработка'],
+                    ['/montage-schedule', 'График', true],
+                ]
+                : viewerRole === 'admin'
+                    ? [
+                        ['/dashboard', 'Панель'],
+                        ['/admin', 'Админка'],
+                        ['/forms', 'Заявки'],
+                        ['/story-output/overview', 'Выработка'],
+                        ['/montage-schedule', 'График', true],
+                    ]
+                    : [
+                        ['/dashboard', 'Панель'],
+                        ['/montage-schedule', 'График', true],
+                    ];
+
+            nav.replaceChildren();
+            links.forEach(([href, label, active]) => {
+                const link = document.createElement('a');
+                link.href = href;
+                link.textContent = label;
+                if (active) link.className = 'is-active';
+                nav.appendChild(link);
+            });
+        }
+
         function renderChrome() {
+            renderAppNav();
             document.getElementById('date-label').textContent = formatLong(currentDate);
             const day = currentDay();
             document.getElementById('date-sub').textContent = day?.saturday
