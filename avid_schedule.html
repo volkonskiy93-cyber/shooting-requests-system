@@ -667,21 +667,20 @@
             .note-input { max-width: none; }
             .break-edit { grid-template-columns: 1fr; }
             .schedule-table { min-width: 1080px; }
-            .table-wrap.is-view { overflow-x: visible; }
+            .table-wrap.is-view {
+                overflow-x: auto;
+                -webkit-overflow-scrolling: touch;
+            }
             .schedule-table.is-view {
                 min-width: 0;
-                width: 100%;
+                width: 34.5rem;
                 table-layout: fixed;
             }
-            .schedule-table.is-view col.col-air,
-            .schedule-table.is-view col.col-story-editor,
-            .schedule-table.is-view .view-air,
-            .schedule-table.is-view .view-editor {
-                display: none;
-            }
-            .schedule-table.is-view .col-correspondent { width: 30%; }
-            .schedule-table.is-view .col-time { width: 38%; min-width: 0; }
-            .schedule-table.is-view .col-title { width: 32%; }
+            .schedule-table.is-view .col-correspondent { width: 7.2rem; }
+            .schedule-table.is-view .col-time { width: 8.8rem; min-width: 0; }
+            .schedule-table.is-view .col-title { width: 7.2rem; }
+            .schedule-table.is-view .col-air { width: 6.2rem; }
+            .schedule-table.is-view .col-story-editor { width: 5.1rem; }
             .schedule-table.is-view th,
             .schedule-table.is-view td {
                 padding: 8px 6px 8px 0;
